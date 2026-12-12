@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121316">
+<title>Pokręcona układanka — TUWiNM</title>
+<style>
+  :root {
+    --bg: #121316;
+    --surface: #1b1d22;
+    --surface-2: #24272e;
+    --board-bg: #f6f3e4;
+    --board-border: #2a2c32;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #f97316;
+    --accent-hover: #ea580c;
+    --danger: #ef4444;
+    --ok: #22c55e;
+    --border: rgba(255,255,255,0.10);
+    --shadow: 0 12px 32px rgba(0,0,0,0.45);
+    --peg-fill: #e8e2cb;
+    --peg-stroke: #3c3a34;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  [data-theme="light"] {
+    --bg: #f4f1e8;
+    --surface: #ffffff;
+    --surface-2: #ece8dc;
+    --board-bg: #fbf9f0;
+    --board-border: #22252a;
+    --text: #18191c;
+    --muted: #5c616b;
+    --accent: #ea580c;
+    --accent-hover: #c2410c;
+    --border: rgba(0,0,0,0.12);
+    --shadow: 0 10px 26px rgba(0,0,0,0.12);
+    --peg-fill: #ebe5ce;
+    --peg-stroke: #38352e;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  .app {
+    max-width: 980px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: calc(10px + var(--safe-top)) 12px calc(14px + var(--safe-bottom));
+    gap: 10px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .brand-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: clamp(1rem, 3.6vw, 1.35rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .brand small {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    touch-action: manipulation;
+  }
+
+  button:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  }
+
+  button:active {
+    transform: scale(0.96);
+  }
+
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+  }
+
+  button.primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .levels-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 6px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    scrollbar-width: thin;
+  }
+
+  .lvl-btn {
+    min-width: 36px;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  .lvl-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+  }
+
+  .lvl-btn.solved::after {
+    content: "✓";
+    position: absolute;
+    top: -4px;
+    right: -3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #09150d;
+    font-size: 9px;
+    font-weight: 900;
+    display: grid;
+    place-items: center;
+  }
+
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 12px;
+  }
+
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.85rem;
+  }
+
+  .stat strong {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(280px, 440px) 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+
+  @media (max-width: 780px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .board-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .board-wrap {
+    width: 100%;
+    max-width: 390px;
+    aspect-ratio: 1 / 1;
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 3px solid var(--board-border);
+    background: var(--board-bg);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+    touch-action: none;
+  }
+
+  svg.board-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .status-banner {
+    width: 100%;
+    max-width: 390px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .status-banner.error {
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+    color: #fca5a5;
+  }
+
+  [data-theme="light"] .status-banner.error {
+    color: #991b1b;
+  }
+
+  .status-banner.success {
+    background: color-mix(in srgb, var(--ok) 18%, transparent);
+    border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+    color: #86efac;
+  }
+
+  [data-theme="light"] .status-banner.success {
+    color: #166534;
+  }
+
+  .tray-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .tray-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tray-header h2 {
+    margin: 0;
+    font-size: 0.98rem;
+  }
+
+  .selected-piece-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+  }
+
+  .pieces-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 10px;
+  }
+
+  .piece-slot {
+    background: var(--board-bg);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    aspect-ratio: 1 / 1;
+    position: relative;
+    cursor: grab;
+    touch-action: none;
+    overflow: hidden;
+    transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .piece-slot.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .piece-slot.locked {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .piece-slot.on-board-hint {
+    border-style: dashed;
+    opacity: 0.72;
+  }
+
+  .piece-slot svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  .piece-tag {
+    position: absolute;
+    bottom: 4px;
+    right: 5px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    pointer-events: none;
+  }
+
+  .floating-drag {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transform-origin: center center;
+    filter: drop-shadow(0 14px 24px rgba(0,0,0,0.45));
+    display: none;
+  }
+
+  .floating-drag svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Modal instrukcji */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.68);
+    backdrop-filter: blur(4px);
+    z-index: 10000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    max-width: 560px;
+    width: 100%;
+    max-height: 86dvh;
+    overflow-y: auto;
+    background: #ece3be;
+    color: #1f1e19;
+    border: 3px solid #2b2923;
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+
+  .modal h3 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+    font-weight: 900;
+  }
+
+  .modal .org {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-bottom: 2px solid #2b2923;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+
+  .modal p {
+    margin: 0 0 10px;
+    line-height: 1.48;
+    font-size: 0.92rem;
+  }
+
+  .modal .warn {
+    background: rgba(185, 28, 28, 0.1);
+    border-left: 4px solid #b91c1c;
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin: 10px 0;
+    font-size: 0.86rem;
+  }
+
+  .modal .meta {
+    font-size: 0.78rem;
+    color: #464339;
+    border-top: 1px dashed rgba(0,0,0,0.25);
+    padding-top: 10px;
+    margin-top: 12px;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    padding-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-top">
+        <h1>Pokręcona układanka</h1>
+        <span class="badge">TUWiNM • 24 RUNDY</span>
+      </div>
+      <small id="levelSubtitle">Runda 1 z 24 — ułóż wszystkie 10 kolorowych klocków bez stykania</small>
+    </div>
+    <div class="header-actions">
+      <button id="btnInstructions" type="button">Instrukcja</button>
+      <button id="btnTheme" type="button" title="Zmień motyw">Motyw</button>
+    </div>
+  </header>
+
+  <nav class="levels-bar" id="levelsBar" aria-label="Wybór rundy"></nav>
+
+  <section class="hud">
+    <div class="stats">
+      <div class="stat">Ułożone: <strong id="placedCount">0/10</strong></div>
+      <div class="stat">Ruchy: <strong id="movesCount">0</strong></div>
+      <div class="stat">Czas: <strong id="timerCount">00:00</strong></div>
+    </div>
+    <div class="controls">
+      <button id="btnRotate" type="button">Obróć 90°</button>
+      <button id="btnFlip" type="button">Odbij ↔</button>
+      <button id="btnUndo" type="button">Cofnij</button>
+      <button id="btnHint" type="button" class="primary">Podpowiedź</button>
+      <button id="btnReset" type="button">Reset</button>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <div class="board-card">
+      <div class="board-wrap" id="boardWrap">
+        <svg class="board-svg" id="boardSvg" viewBox="0 0 400 400" aria-label="Plansza 4x4"></svg>
+      </div>
+      <div class="status-banner" id="statusBanner">
+        Przeciągnij klocek na planszę pomiędzy kółka. Stuknij, aby obrócić.
+      </div>
+    </div>
+
+    <div class="tray-card">
+      <div class="tray-header">
+        <h2>Klocki (10 elementów)</h2>
+        <span style="font-size:0.78rem; color:var(--muted);">Dotknij klocka, by wybrać</span>
+      </div>
+
+      <div class="selected-piece-bar">
+        <span id="selectedPieceLabel">Wybrany: brak</span>
+        <div style="display:flex; gap:6px;">
+          <button id="btnRemoveSelected" type="button" style="padding:5px 9px; font-size:0.78rem;">Zdejmij z planszy</button>
+        </div>
+      </div>
+
+      <div class="pieces-grid" id="piecesGrid"></div>
+    </div>
+  </main>
+
+  <footer>Created by ToMi with AI • v1.0.0</footer>
+</div>
+
+<div class="floating-drag" id="floatingDrag"></div>
+
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="org">Towarzystwo Upowszechniania Wiedzy i Nauk Matematycznych • UW i NM</div>
+    <h3 id="modalTitle">Instrukcja obsługi</h3>
+    <p>
+      <strong>Instrukcja obsługi:</strong> Należy umieścić wszystkie elementy układanki w pudełku rozpoczynając od umieszczenia pierwszych elementów w sposób podany na dwudziestu czterech ilustracjach tej instrukcji. Wszystkie elementy muszą pasować do pudełka i nie mogą wystawać poza nie. Kolory klocków nie mogą się ze sobą stykać.
+    </p>
+    <div class="warn">
+      <strong>Ostrzeżenie:</strong> Zabawka nie nadaje się dla dzieci poniżej trzeciego roku życia. Nie wkładać zabawki do ust - istnieje ryzyko zadławienia. Elementy układanki mogą wywoływać u niektórych osób reakcję alergiczną.
+    </div>
+    <p style="font-size:0.84rem; margin-top:10px;">
+      <strong>Sterowanie na ekranie:</strong> Przeciągnij klocek palcem lub myszą na planszę. Kliknięcie/stuknięcie wybranego klocka obraca go o 90°, a przycisk <em>Odbij ↔</em> odwraca go na drugą stronę.
+    </p>
+    <div class="meta">
+      Importer: Wydawnictwo Aksjomat, ul. Wita Stwosza 1/7, 87-100 Toruń, www.aksjomat.torun.pl • Wyprodukowano w Chinach
+    </div>
+    <div class="modal-footer">
+      <button id="btnCloseModal" type="button" class="primary">Zamknij instrukcję</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Siatka 4x4 kółek: x i y dla kolumn/wierszy 0..3 w widoku 400x400
+  const GRID_COORDS = [55, 151.6667, 248.3333, 345];
+  const PEG_R = 23;
+  const CHANNEL_OFFSET = 32; // odległość toru ścieżki od środka kółka
+  const STROKE_W = 8.5;
+
+  // 10 klocków zidentyfikowanych według zdjęcia pudełka Pokręcona układanka (TUWiNM)
+  // Każdy klocek składa się z segmentów wyznaczonych przez punkty na siatce kółek (r, c) oraz kierunek/przesunięcie.
+  // Definiujemy klocki bezpośrednio jako listę segmentów w układzie lokalnym, gdzie jednostka to krok między kółkami.
+  const PIECES = [
+    {
+      id: "purple",
+      name: "Fioletowy",
+      color: "#7e22ce",
+      // Lewa krawędź: od góry (0,0) przez środek lewej (1,0) do (2,0) w postaci dwóch łuków z lewej strony kółek
+      segments: [
+        { type: "arcLeft", r: 0, c: 0, startDeg: 90, endDeg: 270 },
+        { type: "arcLeft", r: 1, c: 0, startDeg: 90, endDeg: 270 }
+      ]
+    },
+    {
+      id: "red",
+      name: "Czerwony",
+      color: "#dc2626",
+      // Górny łuk nad (0,1), w dół prawą stroną (0,1) i (1,1) oraz wygięcie w lewo pod (1,1)
+      segments: [
+        { type: "arcTop", r: 0, c: 1, startDeg: 180, endDeg: 360 },
+        { type: "lineRight", r: 0, c: 1 },
+        { type: "lineRight", r: 1, c: 1 },
+        { type: "arcBottom", r: 1, c: 1, startDeg: 0, endDeg: 180 }
+      ]
+    },
+    {
+      id: "yellow",
+      name: "Żółty",
+      color: "#eab308",
+      // Górna prawa część: rozwidlenie nad (0,2) i (0,3) z zejściem w dół między (0,2) a (0,3)
+      segments: [
+        { type: "arcTop", r: 0, c: 2, startDeg: 180, endDeg: 360 },
+        { type: "arcTop", r: 0, c: 3, startDeg: 180, endDeg: 360 },
+        { type: "vMid", r: 0, c: 2 }
+      ]
+    },
+    {
+      id: "pink",
+      name: "Różowy",
+      color: "#ec4899",
+      // Zygzak po prawej górze: łuk pod (0,3), poziomy odcinek między (0,3) i (1,3), łuk nad (1,2)
+      segments: [
+        { type: "arcBottom", r: 0, c: 3, startDeg: 0, endDeg: 180 },
+        { type: "hMid", r: 0, c: 2 },
+        { type: "arcTop", r: 1, c: 2, startDeg: 180, endDeg: 360 }
+      ]
+    },
+    {
+      id: "orange",
+      name: "Pomarańczowy",
+      color: "#ea580c",
+      // Lewy środek: łuk nad (1,1), w dół lewą stroną (1,1), łuk pod (2,1)
+      segments: [
+        { type: "arcTop", r: 1, c: 1, startDeg: 180, endDeg: 360 },
+        { type: "lineLeft", r: 1, c: 1 },
+        { type: "arcBottom", r: 2, c: 1, startDeg: 0, endDeg: 180 }
+      ]
+    },
+    {
+      id: "darkgrey",
+      name: "Grafitowy",
+      color: "#3f3f46",
+      // Lewy dół: w dół wzdłuż lewej krawędzi (2,0) i (3,0) oraz łuk pod (3,0)
+      segments: [
+        { type: "lineLeft", r: 2, c: 0 },
+        { type: "lineLeft", r: 3, c: 0 },
+        { type: "arcBottom", r: 3, c: 0, startDeg: 0, endDeg: 180 }
+      ]
+    },
+    {
+      id: "brown",
+      name: "Brązowy",
+      color: "#92400e",
+      // Dolny środek: poziomy łącznik między (2,0)-(2,1), pionowy w dół między (2,1)-(3,1), łuk pod (3,1)
+      segments: [
+        { type: "hMid", r: 2, c: 0 },
+        { type: "vMid", r: 2, c: 1 },
+        { type: "arcBottom", r: 3, c: 1, startDeg: 0, endDeg: 180 }
+      ]
+    },
+    {
+      id: "lightgrey",
+      name: "Jasnoszary",
+      color: "#a1a1aa",
+      // Krzyżyk między kółkami (2,2) i (2,3)
+      segments: [
+        { type: "hMid", r: 2, c: 2 },
+        { type: "vMid", r: 2, c: 2 }
+      ]
+    },
+    {
+      id: "blue",
+      name: "Niebieski",
+      color: "#0284c7",
+      // Prawa krawędź: odgałęzienie nad (2,3) i pod (2,3) oraz pionowy odcinek wzdłuż prawej krawędzi (2,3)-(3,3)
+      segments: [
+        { type: "arcTop", r: 2, c: 3, startDeg: 180, endDeg: 360 },
+        { type: "arcBottom", r: 2, c: 3, startDeg: 0, endDeg: 180 },
+        { type: "lineRight", r: 2, c: 3 },
+        { type: "lineRight", r: 3, c: 3 }
+      ]
+    },
+    {
+      id: "green",
+      name: "Zielony",
+      color: "#84cc16",
+      // Dolna krawędź: łuk pod (3,1) oraz poziomy odcinek pod (3,1), (3,2) i (3,3)
+      segments: [
+        { type: "arcBottom", r: 3, c: 1, startDeg: 0, endDeg: 180 },
+        { type: "lineBottom", r: 3, c: 1 },
+        { type: "lineBottom", r: 3, c: 2 }
+      ]
+    }
+  ];
+
+  // Przekształcamy każdy segment na zbiór dyskretnych punktów/komórek "kanałowych" w siatce 9x9
+  // (współrzędne siatki rowków: parzyste = na linii kółek 0,2,4,6, nieparzyste = pomiędzy kółkami 1,3,5)
+  // Dzięki temu możemy dokładnie sprawdzać kolizje, wyjście poza planszę oraz brak stykania się kolorów!
+  const STEP = 96.6667;
+
+  function segToCells(seg) {
+    // Siatka kanałów ma rozmiary 7x7:
+    // indeksy 0, 2, 4, 6 odpowiadają pozycjom kółek 0, 1, 2, 3
+    // indeksy 1, 3, 5 odpowiadają przerwom między kółkami
+    const r0 = seg.r * 2;
+    const c0 = seg.c * 2;
+    switch (seg.type) {
+      case "arcTop":
+        return [[r0 - 1, c0 - 1], [r0 - 1, c0], [r0 - 1, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "arcBottom":
+        return [[r0 + 1, c0 - 1], [r0 + 1, c0], [r0 + 1, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "arcLeft":
+        return [[r0 - 1, c0 - 1], [r0, c0 - 1], [r0 + 1, c0 - 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "arcRight":
+        return [[r0 - 1, c0 + 1], [r0, c0 + 1], [r0 + 1, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "lineLeft":
+        return [[r0, c0 - 1], [r0 + 1, c0 - 1], [r0 + 2, c0 - 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "lineRight":
+        return [[r0, c0 + 1], [r0 + 1, c0 + 1], [r0 + 2, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "lineTop":
+        return [[r0 - 1, c0], [r0 - 1, c0 + 1], [r0 - 1, c0 + 2]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "lineBottom":
+        return [[r0 + 1, c0], [r0 + 1, c0 + 1], [r0 + 1, c0 + 2]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "hMid":
+        return [[r0, c0], [r0, c0 + 1], [r0, c0 + 2]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      case "vMid":
+        return [[r0, c0], [r0 + 1, c0], [r0 + 2, c0]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
+      default:
+        return [];
+    }
+  }
+
+  function buildPieceVariants(piece) {
+    // Generujemy 4 obroty (0, 90, 180, 270) x 2 odbicia (false, true)
+    // Każda orientacja ma unikalny zestaw komórek w lokalnym układzie 7x7
+    const baseCells = [];
+    const seen = new Set();
+    for (const s of piece.segments) {
+      for (const [r, c] of segToCells(s)) {
+        const key = `${r},${c}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          baseCells.push([r, c]);
+        }
+      }
+    }
+
+    const variants = [];
+    for (let flip = 0; flip <= 1; flip++) {
+      for (let rot = 0; rot < 4; rot++) {
+        let pts = baseCells.map(([r, c]) => {
+          let rr = r - 3;
+          let cc = c - 3;
+          if (flip) cc = -cc;
+          for (let k = 0; k < rot; k++) {
+            const nr = cc;
+            const nc = -rr;
+            rr = nr;
+            cc = nc;
+          }
+          return [rr + 3, cc + 3];
+        });
+
+        // Normalizujemy względem minimalnego r i c, aby przesunięcia na planszy były intuicyjne
+        const minR = Math.min(...pts.map(p => p[0]));
+        const minC = Math.min(...pts.map(p => p[1]));
+        const normPts = pts.map(([r, c]) => [r - minR, c - minC]);
+        const maxR = Math.max(...normPts.map(p => p[0]));
+        const maxC = Math.max(...normPts.map(p => p[1]));
+
+        const sig = `${flip}|${rot}|` + normPts.map(p => `${p[0]},${p[1]}`).sort().join(";");
+        if (!variants.some(v => v.sig === sig)) {
+          variants.push({
+            flip,
+            rot,
+            cells: normPts,
+            height: maxR + 1,
+            width: maxC + 1,
+            sig
+          });
+        }
+      }
+    }
+    return variants;
+  }
+
+  const PIECE_VARIANTS = {};
+  PIECES.forEach(p => {
+    PIECE_VARIANTS[p.id] = buildPieceVariants(p);
+  });
+
+  // Rysowanie wektorowe (SVG) klocka w zadanej orientacji
+  function renderPieceSvgContent(piece, flip, rot, highlight = false) {
+    const cx = (r, c) => GRID_COORDS[c];
+    const cy = (r, c) => GRID_COORDS[r];
+
+    const transformStr = `translate(200,200) scale(${flip ? -1 : 1}, 1) rotate(${rot * 90}) translate(-200,-200)`;
+
+    const paths = piece.segments.map(seg => {
+      const r = seg.r, c = seg.c;
+      const x = cx(r, c);
+      const y = cy(r, c);
+      const o = CHANNEL_OFFSET;
+
+      if (seg.type === "arcTop") {
+        // Łuk wokół górnego kanału (y - o) z lewej na prawą nad kółkiem
+        return `<path d="M ${x - o},${y} A ${o},${o} 0 0,1 ${x + o},${y}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "arcBottom") {
+        return `<path d="M ${x + o},${y} A ${o},${o} 0 0,1 ${x - o},${y}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "arcLeft") {
+        return `<path d="M ${x},${y - o} A ${o},${o} 0 0,0 ${x},${y + o}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "arcRight") {
+        return `<path d="M ${x},${y - o} A ${o},${o} 0 0,1 ${x},${y + o}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "lineLeft") {
+        const y2 = cy(r + 1, c);
+        return `<line x1="${x - o}" y1="${y}" x2="${x - o}" y2="${y2}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "lineRight") {
+        const y2 = cy(r + 1, c);
+        return `<line x1="${x + o}" y1="${y}" x2="${x + o}" y2="${y2}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "lineBottom") {
+        const x2 = cx(r, c + 1);
+        return `<line x1="${x}" y1="${y + o}" x2="${x2}" y2="${y + o}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "hMid") {
+        const x1 = cx(r, c) + o;
+        const x2 = cx(r, c + 1) - o;
+        return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      if (seg.type === "vMid") {
+        const y1 = cy(r, c) + o;
+        const y2 = cy(r + 1, c) - o;
+        return `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
+      }
+      return "";
+    }).join("");
+
+    return `
+      <g transform="${transformStr}">
+        ${highlight ? `<g opacity="0.32" filter="blur(3px)">${paths}</g>` : ""}
+        ${paths}
+      </g>
+    `;
+  }
+
+  // 24 rundy — każda runda definiuje zestaw startowych klocków (z ich pozycją na planszy 7x7 i orientacją)
+  // zgodnie z ilustracjami z instrukcji (rundy 1..24)
+  const LEVELS = [
+    {
+      id: 1,
+      title: "Runda 1",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
+        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 2,
+      title: "Runda 2",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
+        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 3,
+      title: "Runda 3",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
+        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 4,
+      title: "Runda 4",
+      preset: [
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
+        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 5,
+      title: "Runda 5",
+      preset: [
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
+        { pieceId: "blue", r: 2, c: 5, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 6,
+      title: "Runda 6",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
+        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 7,
+      title: "Runda 7",
+      preset: [
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
+        { pieceId: "brown", r: 4, c: 0, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 8,
+      title: "Runda 8",
+      preset: [
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
+        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 },
+        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 9,
+      title: "Runda 9",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 10,
+      title: "Runda 10",
+      preset: [
+        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 11,
+      title: "Runda 11",
+      preset: [
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 12,
+      title: "Runda 12",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 13,
+      title: "Runda 13",
+      preset: [
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 14,
+      title: "Runda 14",
+      preset: [
+        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
+        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 15,
+      title: "Runda 15",
+      preset: [
+        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
+        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 16,
+      title: "Runda 16",
+      preset: [
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
+        { pieceId: "brown", r: 4, c: 0, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 17,
+      title: "Runda 17",
+      preset: [
+        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 },
+        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 18,
+      title: "Runda 18",
+      preset: [
+        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 19,
+      title: "Runda 19",
+      preset: [
+        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
+        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 20,
+      title: "Runda 20",
+      preset: [
+        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
+        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 21,
+      title: "Runda 21",
+      preset: [
+        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 22,
+      title: "Runda 22",
+      preset: [
+        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 23,
+      title: "Runda 23",
+      preset: [
+        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
+      ]
+    },
+    {
+      id: 24,
+      title: "Runda 24",
+      preset: [
+        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      ]
+    }
+  ];
+
+  // Stan aplikacji
+  let currentLevelIdx = 0;
+  let placed = {}; // pieceId -> { r, c, flip, rot, locked }
+  let selectedPieceId = null;
+  let history = [];
+  let moves = 0;
+  let seconds = 0;
+  let timerInterval = null;
+  let solvedLevels = new Set(JSON.parse(localStorage.getItem("pokrecona_solved_2026") || "[]"));
+
+  const boardSvg = document.getElementById("boardSvg");
+  const boardWrap = document.getElementById("boardWrap");
+  const piecesGrid = document.getElementById("piecesGrid");
+  const levelsBar = document.getElementById("levelsBar");
+  const statusBanner = document.getElementById("statusBanner");
+  const floatingDrag = document.getElementById("floatingDrag");
+
+  function getPiece(id) {
+    return PIECES.find(p => p.id === id);
+  }
+
+  function getOccupiedCells(pieceId, r, c, flip, rot) {
+    const piece = getPiece(pieceId);
+    const variants = PIECE_VARIANTS[pieceId];
+    const match = variants.find(v => v.flip === flip && v.rot === rot) || variants[0];
+    return match.cells.map(([dr, dc]) => [r + dr, c + dc]);
+  }
+
+  function validateBoard(candidatePlaced = placed) {
+    // Sprawdza:
+    // 1. Czy każdy klocek mieści się w siatce 7x7
+    // 2. Czy żadne dwa klocki nie nachodzą na siebie ani nie stykają się (8-spójnie lub 4-spójnie — w tej grze kolory nie mogą się stykać)
+    const cellOwner = new Map(); // "r,c" -> pieceId
+    const outOfBounds = [];
+
+    for (const [pid, item] of Object.entries(candidatePlaced)) {
+      const cells = getOccupiedCells(pid, item.r, item.c, item.flip, item.rot);
+      for (const [r, c] of cells) {
+        if (r < 0 || r > 6 || c < 0 || c > 6) {
+          outOfBounds.push(pid);
+        } else {
+          cellOwner.set(`${r},${c}`, pid);
+        }
+      }
+    }
+
+    const touchingPairs = new Set();
+    const dirs = [
+      [-1, 0], [1, 0], [0, -1], [0, 1],
+      [-1, -1], [-1, 1], [1, -1], [1, 1]
+    ];
+
+    for (const [key, pid] of cellOwner.entries()) {
+      const [r, c] = key.split(",").map(Number);
+      for (const [dr, dc] of dirs) {
+        const nk = `${r + dr},${c + dc}`;
+        if (cellOwner.has(nk)) {
+          const other = cellOwner.get(nk);
+          if (other !== pid) {
+            const pair = [pid, other].sort().join("+");
+            touchingPairs.add(pair);
+          }
+        }
+      }
+    }
+
+    return {
+      outOfBounds: [...new Set(outOfBounds)],
+      touchingPairs: [...touchingPairs],
+      isValid: outOfBounds.length === 0 && touchingPairs.size === 0
+    };
+  }
+
+  // Solver z nawrotami (backtracking) dla aktualnego stanu — znajduje rozwiązanie lub podpowiedź
+  function solveFromState(startPlaced) {
+    const remaining = PIECES.map(p => p.id).filter(id => !startPlaced[id]);
+    const working = Object.assign({}, startPlaced);
+
+    function canPlace(pid, r, c, flip, rot, currentMap) {
+      const cells = getOccupiedCells(pid, r, c, flip, rot);
+      for (const [cr, cc] of cells) {
+        if (cr < 0 || cr > 6 || cc < 0 || cc > 6) return false;
+      }
+      const cellSet = new Set(cells.map(([cr, cc]) => `${cr},${cc}`));
+      const existingCells = new Set();
+      for (const [oid, oitem] of Object.entries(currentMap)) {
+        if (oid === pid) continue;
+        for (const [or, oc] of getOccupiedCells(oid, oitem.r, oitem.c, oitem.flip, oitem.rot)) {
+          existingCells.add(`${or},${oc}`);
+        }
+      }
+
+      const dirs = [
+        [-1, 0], [1, 0], [0, -1], [0, 1],
+        [-1, -1], [-1, 1], [1, -1], [1, 1]
+      ];
+
+      for (const key of cellSet) {
+        if (existingCells.has(key)) return false;
+        const [cr, cc] = key.split(",").map(Number);
+        for (const [dr, dc] of dirs) {
+          if (existingCells.has(`${cr + dr},${cc + dc}`)) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function backtrack(idx) {
+      if (idx === remaining.length) return true;
+      const pid = remaining[idx];
+      const variants = PIECE_VARIANTS[pid];
+
+      for (const v of variants) {
+        for (let r = 0; r <= 7 - v.height; r++) {
+          for (let c = 0; c <= 7 - v.width; c++) {
+            if (canPlace(pid, r, c, v.flip, v.rot, working)) {
+              working[pid] = { r, c, flip: v.flip, rot: v.rot, locked: false };
+              if (backtrack(idx + 1)) return true;
+              delete working[pid];
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    const ok = backtrack(0);
+    return ok ? working : null;
+  }
+
+  function renderBoard() {
+    const check = validateBoard();
+    const badPieces = new Set([...check.outOfBounds]);
+    check.touchingPairs.forEach(pair => {
+      pair.split("+").forEach(id => badPieces.add(id));
+    });
+
+    // Siatka pomocnicza kanałów (delikatne linie ułatwiające celowanie)
+    let gridLines = "";
+    for (let i = 0; i < 4; i++) {
+      const pos = GRID_COORDS[i];
+      gridLines += `<line x1="${pos}" y1="16" x2="${pos}" y2="384" stroke="rgba(0,0,0,0.06)" stroke-width="1" stroke-dasharray="4 4"/>`;
+      gridLines += `<line x1="16" y1="${pos}" x2="384" y2="${pos}" stroke="rgba(0,0,0,0.06)" stroke-width="1" stroke-dasharray="4 4"/>`;
+    }
+
+    // 16 stałych kółek na planszy 4x4
+    let pegsSvg = "";
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        pegsSvg += `
+          <circle cx="${GRID_COORDS[c]}" cy="${GRID_COORDS[r]}" r="${PEG_R}"
+            fill="var(--peg-fill)" stroke="var(--peg-stroke)" stroke-width="2.5"/>
+          <circle cx="${GRID_COORDS[c]}" cy="${GRID_COORDS[r]}" r="${PEG_R - 5}"
+            fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.2"/>
+        `;
+      }
+    }
+
+    // Ułożone klocki
+    let piecesSvg = "";
+    for (const [pid, item] of Object.entries(placed)) {
+      const piece = getPiece(pid);
+      const isBad = badPieces.has(pid);
+      const isSelected = selectedPieceId === pid;
+      piecesSvg += `
+        <g data-board-piece="${pid}" style="cursor:grab;">
+          ${renderPieceSvgContent(piece, item.flip, item.rot, isSelected)}
+          ${isBad ? `<rect x="4" y="4" width="392" height="392" rx="10" fill="none" stroke="#ef4444" stroke-width="4" opacity="0.65"/>` : ""}
+          ${item.locked ? `<circle cx="${GRID_COORDS[0]}" cy="${GRID_COORDS[0]}" r="7" fill="#18181b" opacity="0.7"/>` : ""}
+        </g>
+      `;
+    }
+
+    boardSvg.innerHTML = `${gridLines}${pegsSvg}${piecesSvg}`;
+
+    // Aktualizacja paska statusu
+    const count = Object.keys(placed).length;
+    document.getElementById("placedCount").textContent = `${count}/10`;
+    document.getElementById("movesCount").textContent = String(moves);
+
+    if (check.outOfBounds.length > 0) {
+      statusBanner.className = "status-banner error";
+      statusBanner.textContent = "Uwaga: klocek wystaje poza ramkę planszy!";
+    } else if (check.touchingPairs.length > 0) {
+      statusBanner.className = "status-banner error";
+      statusBanner.textContent = "Kolory nie mogą się stykać! Rozsuń stykające się klocki.";
+    } else if (count === 10 && check.isValid) {
+      statusBanner.className = "status-banner success";
+      statusBanner.textContent = `Brawo! Runda ${LEVELS[currentLevelIdx].id} ułożona poprawnie!`;
+      solvedLevels.add(LEVELS[currentLevelIdx].id);
+      localStorage.setItem("pokrecona_solved_2026", JSON.stringify([...solvedLevels]));
+      renderLevelsBar();
+      stopTimer();
+    } else {
+      statusBanner.className = "status-banner";
+      statusBanner.textContent = `Ułożono ${count} z 10 klocków. Pamiętaj: brak stykania się kolorów.`;
+    }
+  }
+
+  function renderTray() {
+    piecesGrid.innerHTML = "";
+    for (const piece of PIECES) {
+      const pState = placed[piece.id];
+      const isPlaced = Boolean(pState);
+      const isLocked = isPlaced && pState.locked;
+      const isSelected = selectedPieceId === piece.id;
+
+      const flip = isPlaced ? pState.flip : false;
+      const rot = isPlaced ? pState.rot : 0;
+
+      const slot = document.createElement("div");
+      slot.className = `piece-slot ${isSelected ? "selected" : ""} ${isLocked ? "locked" : ""} ${isPlaced ? "on-board-hint" : ""}`;
+      slot.dataset.pieceId = piece.id;
+      slot.innerHTML = `
+        <svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, isSelected)}</svg>
+        <span class="piece-tag">${isLocked ? "Start" : isPlaced ? "Na planszy" : piece.name}</span>
+      `;
+
+      slot.addEventListener("click", () => {
+        if (isLocked) return;
+        if (selectedPieceId === piece.id && !isPlaced) {
+          // Ponowne kliknięcie wybranego klocka obraca go o 90°
+          rotatePiece(piece.id);
+        } else {
+          selectedPieceId = piece.id;
+          updateSelectedBar();
+          renderTray();
+          renderBoard();
+        }
+      });
+
+      slot.addEventListener("pointerdown", (e) => {
+        if (isLocked) return;
+        startDragFromTray(e, piece.id);
+      });
+
+      piecesGrid.appendChild(slot);
+    }
+    updateSelectedBar();
+  }
+
+  function updateSelectedBar() {
+    const lbl = document.getElementById("selectedPieceLabel");
+    if (!selectedPieceId) {
+      lbl.textContent = "Wybrany: brak";
+      return;
+    }
+    const piece = getPiece(selectedPieceId);
+    const st = placed[selectedPieceId];
+    const orient = st ? ` (obrót ${st.rot * 90}°${st.flip ? ", odbity" : ""})` : "";
+    lbl.textContent = `Wybrany: ${piece.name}${orient}`;
+  }
+
+  function pushHistory() {
+    history.push(JSON.parse(JSON.stringify(placed)));
+    if (history.length > 50) history.shift();
+  }
+
+  function rotatePiece(pid) {
+    if (!pid) return;
+    if (placed[pid]) {
+      if (placed[pid].locked) return;
+      pushHistory();
+      placed[pid].rot = (placed[pid].rot + 1) % 4;
+      moves++;
+      renderBoard();
+      renderTray();
+    } else {
+      // Obrót klocka w zasobniku zapamiętujemy w tymczasowej mapie przed położeniem
+      if (!trayPreviewOrient[pid]) trayPreviewOrient[pid] = { flip: false, rot: 0 };
+      trayPreviewOrient[pid].rot = (trayPreviewOrient[pid].rot + 1) % 4;
+      renderTrayPreviewSingle(pid);
+    }
+  }
+
+  function flipPiece(pid) {
+    if (!pid) return;
+    if (placed[pid]) {
+      if (placed[pid].locked) return;
+      pushHistory();
+      placed[pid].flip = !placed[pid].flip;
+      moves++;
+      renderBoard();
+      renderTray();
+    } else {
+      if (!trayPreviewOrient[pid]) trayPreviewOrient[pid] = { flip: false, rot: 0 };
+      trayPreviewOrient[pid].flip = !trayPreviewOrient[pid].flip;
+      renderTrayPreviewSingle(pid);
+    }
+  }
+
+  const trayPreviewOrient = {};
+
+  function renderTrayPreviewSingle(pid) {
+    const slot = piecesGrid.querySelector(`[data-piece-id="${pid}"]`);
+    if (!slot || placed[pid]) return;
+    const piece = getPiece(pid);
+    const o = trayPreviewOrient[pid] || { flip: false, rot: 0 };
+    const svg = slot.querySelector("svg");
+    svg.innerHTML = renderPieceSvgContent(piece, o.flip, o.rot, selectedPieceId === pid);
+    updateSelectedBar();
+  }
+
+  // Przeciąganie (Pointer Events — działa na iPhone, Android oraz desktopie)
+  let dragState = null;
+
+  function clientToGrid7(clientX, clientY, pieceId, flip, rot) {
+    const rect = boardWrap.getBoundingClientRect();
+    const xNorm = (clientX - rect.left) / rect.width;
+    const yNorm = (clientY - rect.top) / rect.height;
+    const svgX = xNorm * 400;
+    const svgY = yNorm * 400;
+
+    // Mapujemy pozycję w SVG (0..400) na siatkę kanałów 7x7 (indeksy 0..6)
+    const rawC = Math.round(((svgX - 22) / 356) * 6);
+    const rawR = Math.round(((svgY - 22) / 356) * 6);
+
+    const variants = PIECE_VARIANTS[pieceId];
+    const v = variants.find(item => item.flip === flip && item.rot === rot) || variants[0];
+
+    const centerDr = Math.floor((v.height - 1) / 2);
+    const centerDc = Math.floor((v.width - 1) / 2);
+
+    const r = Math.max(0, Math.min(7 - v.height, rawR - centerDr));
+    const c = Math.max(0, Math.min(7 - v.width, rawC - centerDc));
+    return { r, c };
+  }
+
+  function startDragFromTray(e, pid) {
+    e.preventDefault();
+    startTimer();
+    selectedPieceId = pid;
+    const existing = placed[pid];
+    const prev = trayPreviewOrient[pid] || { flip: false, rot: 0 };
+    const flip = existing ? existing.flip : prev.flip;
+    const rot = existing ? existing.rot : prev.rot;
+    const piece = getPiece(pid);
+
+    const size = Math.min(boardWrap.getBoundingClientRect().width || 340, 360);
+    floatingDrag.style.width = `${size}px`;
+    floatingDrag.style.height = `${size}px`;
+    floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, true)}</svg>`;
+    floatingDrag.style.display = "block";
+
+    // Lekkie uniesienie w górę na dotyku, żeby palec nie zasłaniał kanałów
+    const liftY = e.pointerType === "touch" ? -42 : 0;
+    floatingDrag.style.transform = `translate3d(${e.clientX - size / 2}px, ${e.clientY - size / 2 + liftY}px, 0) scale(1.04)`;
+
+    dragState = { pid, flip, rot, liftY, moved: false };
+  }
+
+  boardSvg.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest("[data-board-piece]");
+    if (!g) return;
+    const pid = g.getAttribute("data-board-piece");
+    if (!placed[pid] || placed[pid].locked) return;
+    e.preventDefault();
+    startTimer();
+    selectedPieceId = pid;
+    const { flip, rot } = placed[pid];
+    const piece = getPiece(pid);
+
+    const size = boardWrap.getBoundingClientRect().width || 360;
+    floatingDrag.style.width = `${size}px`;
+    floatingDrag.style.height = `${size}px`;
+    floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, true)}</svg>`;
+    floatingDrag.style.display = "block";
+
+    const liftY = e.pointerType === "touch" ? -36 : 0;
+    floatingDrag.style.transform = `translate3d(${e.clientX - size / 2}px, ${e.clientY - size / 2 + liftY}px, 0) scale(1.04)`;
+
+    dragState = { pid, flip, rot, liftY, moved: false };
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!dragState) return;
+    dragState.moved = true;
+    const size = parseFloat(floatingDrag.style.width) || 360;
+    floatingDrag.style.transform = `translate3d(${e.clientX - size / 2}px, ${e.clientY - size / 2 + dragState.liftY}px, 0) scale(1.04)`;
+  }, { passive: true });
+
+  window.addEventListener("pointerup", (e) => {
+    if (!dragState) return;
+    const { pid, flip, rot, liftY, moved } = dragState;
+    floatingDrag.style.display = "none";
+    dragState = null;
+
+    const rect = boardWrap.getBoundingClientRect();
+    const targetY = e.clientY + liftY;
+    const insideBoard =
+      e.clientX >= rect.left - 12 &&
+      e.clientX <= rect.right + 12 &&
+      targetY >= rect.top - 12 &&
+      targetY <= rect.bottom + 12;
+
+    if (!moved && placed[pid] && !placed[pid].locked) {
+      // Stuknięcie klocka już na planszy obraca go o 90°
+      rotatePiece(pid);
+      return;
+    }
+
+    if (insideBoard) {
+      pushHistory();
+      const pos = clientToGrid7(e.clientX, targetY, pid, flip, rot);
+      placed[pid] = { r: pos.r, c: pos.c, flip, rot, locked: false };
+      moves++;
+      renderBoard();
+      renderTray();
+    } else if (placed[pid] && !placed[pid].locked) {
+      // Upuszczenie poza planszę zdejmuje klocek z powrotem do zasobnika
+      pushHistory();
+      delete placed[pid];
+      trayPreviewOrient[pid] = { flip, rot };
+      moves++;
+      renderBoard();
+      renderTray();
+    }
+  });
+
+  // Sterowanie i rundy
+  function loadLevel(idx) {
+    currentLevelIdx = idx;
+    const lvl = LEVELS[idx];
+    placed = {};
+    history = [];
+    moves = 0;
+    seconds = 0;
+    selectedPieceId = null;
+
+    for (const p of lvl.preset) {
+      placed[p.pieceId] = {
+        r: p.r,
+        c: p.c,
+        flip: p.flip,
+        rot: p.rot,
+        locked: true
+      };
+    }
+
+    document.getElementById("levelSubtitle").textContent =
+      `${lvl.title} z 24 — ułóż pozostałe ${10 - lvl.preset.length} klocków bez stykania`;
+    document.getElementById("timerCount").textContent = "00:00";
+
+    stopTimer();
+    renderLevelsBar();
+    renderBoard();
+    renderTray();
+  }
+
+  function renderLevelsBar() {
+    levelsBar.innerHTML = "";
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `lvl-btn ${idx === currentLevelIdx ? "active" : ""} ${solvedLevels.has(lvl.id) ? "solved" : ""}`;
+      btn.textContent = String(lvl.id);
+      btn.title = lvl.title;
+      btn.addEventListener("click", () => loadLevel(idx));
+      levelsBar.appendChild(btn);
+    });
+  }
+
+  function startTimer() {
+    if (timerInterval) return;
+    timerInterval = setInterval(() => {
+      seconds++;
+      const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+      const s = String(seconds % 60).padStart(2, "0");
+      document.getElementById("timerCount").textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  document.getElementById("btnRotate").addEventListener("click", () => {
+    if (!selectedPieceId) {
+      const firstFree = PIECES.find(p => !placed[p.id] || !placed[p.id].locked);
+      if (firstFree) selectedPieceId = firstFree.id;
+    }
+    rotatePiece(selectedPieceId);
+  });
+
+  document.getElementById("btnFlip").addEventListener("click", () => {
+    if (!selectedPieceId) {
+      const firstFree = PIECES.find(p => !placed[p.id] || !placed[p.id].locked);
+      if (firstFree) selectedPieceId = firstFree.id;
+    }
+    flipPiece(selectedPieceId);
+  });
+
+  document.getElementById("btnUndo").addEventListener("click", () => {
+    if (history.length === 0) return;
+    placed = history.pop();
+    moves++;
+    renderBoard();
+    renderTray();
+  });
+
+  document.getElementById("btnReset").addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+  });
+
+  document.getElementById("btnRemoveSelected").addEventListener("click", () => {
+    if (!selectedPieceId || !placed[selectedPieceId] || placed[selectedPieceId].locked) return;
+    pushHistory();
+    const { flip, rot } = placed[selectedPieceId];
+    delete placed[selectedPieceId];
+    trayPreviewOrient[selectedPieceId] = { flip, rot };
+    moves++;
+    renderBoard();
+    renderTray();
+  });
+
+  document.getElementById("btnHint").addEventListener("click", () => {
+    // Najpierw sprawdzamy rozwiązanie od aktualnego stanu; jeśli obecne klocki kolidują, liczymy od zablokowanego startu rundy
+    const check = validateBoard();
+    let sol = check.isValid ? solveFromState(placed) : null;
+    if (!sol) {
+      const baseOnly = {};
+      for (const [k, v] of Object.entries(placed)) {
+        if (v.locked) baseOnly[k] = v;
+      }
+      sol = solveFromState(baseOnly);
+      if (!sol) {
+        statusBanner.className = "status-banner error";
+        statusBanner.textContent = "Nie udało się znaleźć rozwiązania z bieżącego układu.";
+        return;
+      }
+      pushHistory();
+      placed = sol;
+      moves++;
+      renderBoard();
+      renderTray();
+      return;
+    }
+
+    const missing = PIECES.find(p => !placed[p.id] && sol[p.id]);
+    if (missing) {
+      pushHistory();
+      placed[missing.id] = Object.assign({}, sol[missing.id], { locked: false });
+      selectedPieceId = missing.id;
+      moves++;
+      renderBoard();
+      renderTray();
+      statusBanner.className = "status-banner";
+      statusBanner.textContent = `Podpowiedź: ułożono klocek ${missing.name}.`;
+    }
+  });
+
+  // Modal instrukcji
+  const modalBackdrop = document.getElementById("modalBackdrop");
+  document.getElementById("btnInstructions").addEventListener("click", () => {
+    modalBackdrop.classList.add("open");
+  });
+  document.getElementById("btnCloseModal").addEventListener("click", () => {
+    modalBackdrop.classList.remove("open");
+  });
+  modalBackdrop.addEventListener("click", (e) => {
+    if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
+  });
+
+  // Przełącznik motywu jasny/ciemny
+  document.getElementById("btnTheme").addEventListener("click", () => {
+    const html = document.documentElement;
+    const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    html.setAttribute("data-theme", next);
+  });
+
+  // Start
+  loadLevel(0);
+})();
+</script>
+</body>
+</html>
