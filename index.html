@@ -376,7 +376,7 @@
   }
 
   .piece-slot.locked {
-    opacity: 0.58;
+    opacity: 0.6;
     cursor: not-allowed;
   }
 
@@ -564,7 +564,7 @@
     </div>
   </main>
 
-  <footer>Created by ToMi with AI • v1.3.1</footer>
+  <footer>Created by ToMi with AI • v1.3.2</footer>
 </div>
 
 <div class="floating-drag" id="floatingDrag"></div>
@@ -694,11 +694,11 @@
   }
 
   const PIECES = [
-    { id: "purple", name: "Fioletowy", color: "#7e22ce" },
-    { id: "red", name: "Czerwony", color: "#dc2626" },
+    { id: "purple", name: "Fioletowy", color: "#9333ea" },
+    { id: "red", name: "Czerwony", color: "#ef4444" },
     { id: "yellow", name: "Żółty", color: "#eab308" },
     { id: "pink", name: "Różowy", color: "#ec4899" },
-    { id: "orange", name: "Pomarańczowy", color: "#ea580c" },
+    { id: "orange", name: "Pomarańczowy", color: "#f97316" },
     { id: "darkgrey", name: "Grafitowy", color: "#52525b" },
     { id: "brown", name: "Brązowy", color: "#92400e" },
     { id: "lightgrey", name: "Jasnoszary", color: "#9ca3af" },
@@ -811,7 +811,7 @@
 
     return `
       <g transform="${transformStr}">
-        ${highlight ? `<g opacity="0.32" filter="blur(3px)">${rawPaths}</g>` : ""}
+        ${highlight ? `<g opacity="0.32">${rawPaths}</g>` : ""}
         ${rawPaths}
       </g>
     `;
@@ -928,7 +928,13 @@
   let moves = 0;
   let seconds = 0;
   let timerInterval = null;
-  let solvedLevels = new Set(JSON.parse(localStorage.getItem("pokrecona_solved_v2") || "[]"));
+  let solvedLevels = new Set();
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("pokrecona_solved_v3") || "[]");
+    if (Array.isArray(saved)) solvedLevels = new Set(saved);
+  } catch (_) {}
+
   const trayPreviewOrient = {};
 
   const boardSvg = document.getElementById("boardSvg");
@@ -1089,7 +1095,9 @@
       statusBanner.className = "status-banner success";
       statusBanner.textContent = `Brawo! Runda ${LEVELS[currentLevelIdx].id} ułożona poprawnie!`;
       solvedLevels.add(LEVELS[currentLevelIdx].id);
-      localStorage.setItem("pokrecona_solved_v2", JSON.stringify([...solvedLevels]));
+      try {
+        localStorage.setItem("pokrecona_solved_v3", JSON.stringify([...solvedLevels]));
+      } catch (_) {}
       renderLevelsBar();
       stopTimer();
     } else {
