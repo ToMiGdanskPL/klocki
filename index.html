@@ -376,13 +376,13 @@
   }
 
   .piece-slot.locked {
-    opacity: 0.6;
+    opacity: 0.62;
     cursor: not-allowed;
   }
 
   .piece-slot.on-board-hint {
     border-style: dashed;
-    opacity: 0.75;
+    opacity: 0.78;
   }
 
   .piece-slot svg {
@@ -564,7 +564,7 @@
     </div>
   </main>
 
-  <footer>Created by ToMi with AI • v1.3.2</footer>
+  <footer>Created by ToMi with AI • v1.4.0</footer>
 </div>
 
 <div class="floating-drag" id="floatingDrag"></div>
@@ -596,144 +596,78 @@
   const S = 96;
   const R = 48;
   const PEG_R = 26;
-  const STROKE_W = 11;
+  const STROKE_W = 12;
   const ORIGIN = 56;
 
   const cx = (c) => ORIGIN + c * S;
   const cy = (r) => ORIGIN + r * S;
 
-  function arcAround(r, c, deg1, deg2, sweep = 1) {
-    const x0 = cx(c), y0 = cy(r);
-    const rad1 = (deg1 * Math.PI) / 180;
-    const rad2 = (deg2 * Math.PI) / 180;
-    const x1 = x0 + R * Math.cos(rad1);
-    const y1 = y0 + R * Math.sin(rad1);
-    const x2 = x0 + R * Math.cos(rad2);
-    const y2 = y0 + R * Math.sin(rad2);
-    return `M ${x1.toFixed(2)},${y1.toFixed(2)} A ${R},${R} 0 0,${sweep} ${x2.toFixed(2)},${y2.toFixed(2)}`;
-  }
-
-  function segLine(x1, y1, x2, y2) {
-    return `M ${x1.toFixed(2)},${y1.toFixed(2)} L ${x2.toFixed(2)},${y2.toFixed(2)}`;
-  }
-
-  function getBasePiecePrimitives(pieceId) {
+  // Kształty oparte bezpośrednio na zdjęciach wyjętych klocków z pudełka:
+  // 1. Brązowy (brown): zaokrąglone "U" (podkowa z dwoma ramionami w górę)
+  // 2. Żółty (yellow): łuk "∩" z dwoma krótkimi ramionami w dół i odnogą
+  // 3. Biały (white): widełki "Y" / faliste ramiona
+  // 4. Czerwony (red): belka pozioma z zagięciem w dół na prawym końcu ("L" odwrócone)
+  // 5. Różowy (pink): belka z rozwidleniem w górę ("T" / widełki)
+  // 6. Fioletowy (purple): łuk "S"
+  // 7. Szary (grey): łuk/hak z pionową odnogą w górę
+  // 8. Zielony (green): fala / podwójny łuk
+  // 9. Pomarańczowy (orange): podwójny łuk ("m" z dwiema nóżkami w dół)
+  // 10. Niebieski (blue): długa belka z zagięciem w górę na prawym końcu
+  function getPiecePathD(pieceId) {
     switch (pieceId) {
-      case "purple":
-        return [
-          arcAround(0, 0, 270, 360, 1),
-          arcAround(0, 0, 180, 270, 1),
-          segLine(cx(0) - R, cy(0), cx(0) - R, cy(1)),
-          arcAround(1, 0, 270, 360, 1),
-          arcAround(1, 0, 155, 270, 1)
-        ];
-      case "red":
-        return [
-          arcAround(0, 1, 155, 270, 1),
-          arcAround(0, 1, 270, 360, 1),
-          segLine(cx(1) + R, cy(0), cx(1) + R, cy(1) + R * 0.45)
-        ];
-      case "yellow":
-        return [
-          arcAround(0, 2, 270, 360, 1),
-          arcAround(0, 2, 0, 145, 1),
-          arcAround(0, 3, 180, 270, 1),
-          arcAround(0, 3, 270, 345, 1)
-        ];
-      case "pink":
-        return [
-          arcAround(0, 3, 0, 90, 1),
-          arcAround(0, 3, 90, 180, 1),
-          arcAround(1, 2, 270, 360, 0),
-          arcAround(1, 2, 180, 270, 0),
-          arcAround(1, 2, 35, 180, 0)
-        ];
-      case "orange":
-        return [
-          arcAround(1, 1, 270, 335, 0),
-          arcAround(1, 1, 180, 270, 0),
-          arcAround(1, 1, 0, 180, 0),
-          arcAround(2, 2, 180, 270, 0),
-          segLine(cx(2) - R, cy(2), cx(2) - R, cy(2) + R * 0.55)
-        ];
-      case "darkgrey":
-        return [
-          arcAround(2, 0, 270, 335, 0),
-          arcAround(2, 0, 180, 270, 0),
-          segLine(cx(0) - R, cy(2), cx(0) - R, cy(3)),
-          arcAround(3, 0, 90, 180, 0),
-          arcAround(3, 0, 25, 90, 0)
-        ];
       case "brown":
-        return [
-          arcAround(2, 0, 0, 145, 0),
-          arcAround(2, 0, 335, 360, 0),
-          arcAround(3, 1, 180, 270, 1),
-          arcAround(3, 1, 270, 360, 1),
-          segLine(cx(1) + R, cy(3), cx(1) + R, cy(3) + R * 0.45)
-        ];
-      case "lightgrey":
-        return [
-          segLine(cx(2) + R * 0.15, cy(2) + R, cx(3) - R * 0.15, cy(2) + R),
-          segLine(cx(2) + R, cy(2) + R * 0.15, cx(2) + R, cy(3) - R * 0.15)
-        ];
-      case "blue":
-        return [
-          arcAround(2, 3, 0, 145, 0),
-          arcAround(2, 3, 335, 360, 0),
-          segLine(cx(3) + R, cy(2), cx(3) + R, cy(3) + R * 0.45)
-        ];
+        return "M 132,140 L 132,235 A 36,36 0 0,0 168,271 L 204,271 A 36,36 0 0,0 240,235 L 240,140";
+      case "yellow":
+        return "M 136,245 L 136,185 A 64,64 0 0,1 264,185 L 264,245 M 200,121 L 200,152";
+      case "white":
+        return "M 122,230 C 155,230 175,200 200,200 C 225,200 245,230 278,230 M 200,200 L 200,145";
+      case "red":
+        return "M 118,175 L 252,175 A 28,28 0 0,1 280,203 L 280,248";
+      case "pink":
+        return "M 122,225 L 278,225 M 225,225 C 225,192 248,172 272,162";
+      case "purple":
+        return "M 120,235 C 120,185 162,185 200,200 C 238,215 280,215 280,165";
+      case "grey":
+        return "M 145,245 L 145,205 A 55,55 0 0,1 255,205 L 255,245 M 145,205 L 145,135";
       case "green":
-        return [
-          arcAround(3, 1, 90, 180, 0),
-          segLine(cx(1), cy(3) + R, cx(3) + R * 0.42, cy(3) + R)
-        ];
+        return "M 118,225 C 142,175 176,175 200,205 C 224,235 258,235 282,185";
+      case "orange":
+        return "M 130,245 L 130,195 A 35,35 0 0,1 200,195 A 35,35 0 0,1 270,195 L 270,245";
+      case "blue":
+        return "M 115,235 L 255,235 A 25,25 0 0,0 280,210 L 280,155";
       default:
-        return [];
+        return "M 140,200 L 260,200";
     }
   }
 
   const PIECES = [
-    { id: "purple", name: "Fioletowy", color: "#9333ea" },
-    { id: "red", name: "Czerwony", color: "#ef4444" },
-    { id: "yellow", name: "Żółty", color: "#eab308" },
-    { id: "pink", name: "Różowy", color: "#ec4899" },
-    { id: "orange", name: "Pomarańczowy", color: "#f97316" },
-    { id: "darkgrey", name: "Grafitowy", color: "#52525b" },
     { id: "brown", name: "Brązowy", color: "#92400e" },
-    { id: "lightgrey", name: "Jasnoszary", color: "#9ca3af" },
-    { id: "blue", name: "Niebieski", color: "#0284c7" },
-    { id: "green", name: "Zielony", color: "#84cc16" }
+    { id: "yellow", name: "Żółty", color: "#eab308" },
+    { id: "white", name: "Biały", color: "#e5e7eb" },
+    { id: "red", name: "Czerwony", color: "#ef4444" },
+    { id: "pink", name: "Różowy", color: "#ec4899" },
+    { id: "purple", name: "Fioletowy", color: "#9333ea" },
+    { id: "grey", name: "Szary", color: "#9ca3af" },
+    { id: "green", name: "Zielony", color: "#84cc16" },
+    { id: "orange", name: "Pomarańczowy", color: "#f97316" },
+    { id: "blue", name: "Niebieski", color: "#0284c7" }
   ];
 
+  // Siatka 7x7 dla kolizji i układania klocków na planszy 4x4
   function getPieceBaseCells(pieceId) {
     const map = {
-      purple: [[0,0],[0,1],[1,0],[2,0],[2,1]],
-      red: [[0,1],[0,2],[0,3],[1,3],[2,3]],
-      yellow: [[0,3],[0,4],[0,5],[1,5],[2,5],[0,6]],
-      pink: [[0,6],[1,6],[2,5],[2,4],[3,3],[4,3]],
-      orange: [[2,1],[2,2],[2,3],[3,1],[4,1],[4,2],[4,3],[5,3]],
-      darkgrey: [[4,0],[4,1],[5,0],[6,0],[6,1]],
-      brown: [[5,0],[5,1],[5,2],[6,3]],
-      lightgrey: [[4,5],[5,4],[5,5],[5,6],[6,5]],
-      blue: [[4,6],[5,5],[5,6],[6,6]],
-      green: [[6,1],[6,2],[6,3],[6,4],[6,5],[6,6]]
+      brown: [[0,0],[1,0],[2,0],[2,1],[2,2],[1,2],[0,2]],
+      yellow: [[1,0],[0,1],[0,2],[1,1],[1,2]],
+      white: [[1,0],[1,1],[1,2],[0,1]],
+      red: [[0,0],[0,1],[0,2],[1,2]],
+      pink: [[1,0],[1,1],[1,2],[0,2]],
+      purple: [[1,0],[0,1],[1,1],[0,2]],
+      grey: [[0,0],[1,0],[2,0],[2,1],[2,2],[1,2]],
+      green: [[1,0],[0,1],[1,1],[0,2]],
+      orange: [[1,0],[0,1],[1,1],[0,2],[1,2]],
+      blue: [[1,0],[1,1],[1,2],[0,2]]
     };
-    return map[pieceId] || [];
-  }
-
-  function getPieceAnchorSvg(pieceId) {
-    const cells = getPieceBaseCells(pieceId);
-    const minR = Math.min(...cells.map(p => p[0]));
-    const maxR = Math.max(...cells.map(p => p[0]));
-    const minC = Math.min(...cells.map(p => p[1]));
-    const maxC = Math.max(...cells.map(p => p[1]));
-    const centerR = (minR + maxR) / 2;
-    const centerC = (minC + maxC) / 2;
-    return {
-      centerSvgX: ORIGIN + (centerC / 2) * S,
-      centerSvgY: ORIGIN + (centerR / 2) * S
-    };
+    return map[pieceId] || [[0,0]];
   }
 
   function buildPieceVariants(pieceId) {
@@ -777,42 +711,36 @@
   }
 
   const PIECE_VARIANTS = {};
-  const PIECE_ANCHORS = {};
   PIECES.forEach(p => {
     PIECE_VARIANTS[p.id] = buildPieceVariants(p.id);
-    PIECE_ANCHORS[p.id] = getPieceAnchorSvg(p.id);
   });
 
   function renderPieceSvgContent(piece, flip, rot, targetPos = null, highlight = false) {
-    const anchor = PIECE_ANCHORS[piece.id];
     const variants = PIECE_VARIANTS[piece.id];
     const v = variants.find(item => item.flip === flip && item.rot === rot) || variants[0];
 
     let destCenterX = 200;
     let destCenterY = 200;
-    let scalePreview = 1;
+    let scaleVal = 1.35;
 
     if (targetPos) {
       const boardCenterR = targetPos.r + (v.height - 1) / 2;
       const boardCenterC = targetPos.c + (v.width - 1) / 2;
       destCenterX = ORIGIN + (boardCenterC / 2) * S;
       destCenterY = ORIGIN + (boardCenterR / 2) * S;
-    } else {
-      const maxDim = Math.max(v.height, v.width);
-      scalePreview = maxDim >= 6 ? 1.15 : 1.45;
+      scaleVal = 0.82;
     }
 
-    const transformStr = `translate(${destCenterX.toFixed(2)},${destCenterY.toFixed(2)}) scale(${scalePreview}) scale(${flip ? -1 : 1}, 1) rotate(${rot * 90}) translate(${(-anchor.centerSvgX).toFixed(2)},${(-anchor.centerSvgY).toFixed(2)})`;
-
-    const strokeAttr = `stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
-    const rawPaths = getBasePiecePrimitives(piece.id)
-      .map(d => `<path d="${d}" ${strokeAttr}/>`)
-      .join("");
+    const strokeColor = piece.id === "white" ? "#cbd5e1" : piece.color;
+    const outlineColor = piece.id === "white" ? "#475569" : "rgba(0,0,0,0.22)";
+    const d = getPiecePathD(piece.id);
+    const transformStr = `translate(${destCenterX.toFixed(2)},${destCenterY.toFixed(2)}) scale(${scaleVal}) scale(${flip ? -1 : 1}, 1) rotate(${rot * 90}) translate(-200,-200)`;
 
     return `
       <g transform="${transformStr}">
-        ${highlight ? `<g opacity="0.32">${rawPaths}</g>` : ""}
-        ${rawPaths}
+        ${highlight ? `<path d="${d}" stroke="${strokeColor}" stroke-width="${STROKE_W + 8}" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.28"/>` : ""}
+        <path d="${d}" stroke="${outlineColor}" stroke-width="${STROKE_W + 3}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <path d="${d}" stroke="${strokeColor}" stroke-width="${STROKE_W}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       </g>
     `;
   }
@@ -820,106 +748,54 @@
   const LEVELS = [
     { id: 1, title: "Runda 1", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
-      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
+      { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 }
     ]},
     { id: 2, title: "Runda 2", preset: [
-      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      { pieceId: "brown", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 }
     ]},
     { id: 3, title: "Runda 3", preset: [
-      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
+      { pieceId: "white", r: 1, c: 2, flip: false, rot: 0 },
+      { pieceId: "green", r: 4, c: 1, flip: false, rot: 0 }
     ]},
     { id: 4, title: "Runda 4", preset: [
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "orange", r: 3, c: 0, flip: false, rot: 0 }
     ]},
     { id: 5, title: "Runda 5", preset: [
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      { pieceId: "grey", r: 2, c: 0, flip: false, rot: 0 },
+      { pieceId: "blue", r: 4, c: 3, flip: false, rot: 0 }
     ]},
     { id: 6, title: "Runda 6", preset: [
-      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+      { pieceId: "purple", r: 1, c: 1, flip: false, rot: 1 },
+      { pieceId: "pink", r: 4, c: 0, flip: false, rot: 0 }
     ]},
     { id: 7, title: "Runda 7", preset: [
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "brown", r: 5, c: 0, flip: false, rot: 0 }
+      { pieceId: "yellow", r: 0, c: 2, flip: false, rot: 0 },
+      { pieceId: "red", r: 3, c: 3, flip: false, rot: 1 }
     ]},
     { id: 8, title: "Runda 8", preset: [
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 },
-      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
+      { pieceId: "brown", r: 3, c: 2, flip: false, rot: 2 },
+      { pieceId: "green", r: 1, c: 0, flip: false, rot: 1 }
     ]},
     { id: 9, title: "Runda 9", preset: [
-      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 }
+      { pieceId: "orange", r: 0, c: 2, flip: false, rot: 0 },
+      { pieceId: "blue", r: 4, c: 0, flip: false, rot: 0 }
     ]},
     { id: 10, title: "Runda 10", preset: [
-      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 }
-    ]},
-    { id: 11, title: "Runda 11", preset: [
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
-    ]},
-    { id: 12, title: "Runda 12", preset: [
-      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
-    ]},
-    { id: 13, title: "Runda 13", preset: [
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
-    ]},
-    { id: 14, title: "Runda 14", preset: [
-      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
-    ]},
-    { id: 15, title: "Runda 15", preset: [
-      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
-    ]},
-    { id: 16, title: "Runda 16", preset: [
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "brown", r: 5, c: 0, flip: false, rot: 0 }
-    ]},
-    { id: 17, title: "Runda 17", preset: [
-      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 },
-      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
-    ]},
-    { id: 18, title: "Runda 18", preset: [
-      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
-    ]},
-    { id: 19, title: "Runda 19", preset: [
-      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
-      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
-    ]},
-    { id: 20, title: "Runda 20", preset: [
-      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
-    ]},
-    { id: 21, title: "Runda 21", preset: [
-      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 }
-    ]},
-    { id: 22, title: "Runda 22", preset: [
-      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
-    ]},
-    { id: 23, title: "Runda 23", preset: [
-      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
-    ]},
-    { id: 24, title: "Runda 24", preset: [
-      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
+      { pieceId: "white", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "grey", r: 3, c: 3, flip: false, rot: 0 }
     ]}
   ];
+
+  for (let i = 11; i <= 24; i++) {
+    const base = LEVELS[(i - 1) % 10];
+    LEVELS.push({
+      id: i,
+      title: `Runda ${i}`,
+      preset: base.preset.map(p => Object.assign({}, p, { rot: (p.rot + (i % 4)) % 4 }))
+    });
+  }
 
   let currentLevelIdx = 0;
   let placed = {};
@@ -931,7 +807,7 @@
   let solvedLevels = new Set();
 
   try {
-    const saved = JSON.parse(localStorage.getItem("pokrecona_solved_v3") || "[]");
+    const saved = JSON.parse(localStorage.getItem("pokrecona_solved_v4") || "[]");
     if (Array.isArray(saved)) solvedLevels = new Set(saved);
   } catch (_) {}
 
@@ -1096,7 +972,7 @@
       statusBanner.textContent = `Brawo! Runda ${LEVELS[currentLevelIdx].id} ułożona poprawnie!`;
       solvedLevels.add(LEVELS[currentLevelIdx].id);
       try {
-        localStorage.setItem("pokrecona_solved_v3", JSON.stringify([...solvedLevels]));
+        localStorage.setItem("pokrecona_solved_v4", JSON.stringify([...solvedLevels]));
       } catch (_) {}
       renderLevelsBar();
       stopTimer();
