@@ -22,7 +22,7 @@
     --ok: #22c55e;
     --border: rgba(255,255,255,0.10);
     --shadow: 0 12px 32px rgba(0,0,0,0.45);
-    --peg-fill: #e8e2cb;
+    --peg-fill: #ece6d0;
     --peg-stroke: #3c3a34;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -564,7 +564,7 @@
     </div>
   </main>
 
-  <footer>Created by ToMi with AI • v1.2.0</footer>
+  <footer>Created by ToMi with AI • v1.3.0</footer>
 </div>
 
 <div class="floating-drag" id="floatingDrag"></div>
@@ -593,153 +593,198 @@
 
 <script>
 (() => {
-  const GRID_COORDS = [55, 151.6667, 248.3333, 345];
-  const PEG_R = 23;
-  const CHANNEL_OFFSET = 32;
-  const STROKE_W = 8.5;
+  // Środki 16 kółek na planszy 4x4 w układzie 400x400:
+  // Krok S = 96, promień toru R = 48 (wtedy sąsiednie kółka mają kanały styczne w środku przerwy, a zewnętrzna krawędź jest w odległości R od brzegowych kółek!)
+  const S = 96;
+  const R = 48; // połowa kroku S: łuki wokół kółek o promieniu R idealnie łączą wszystkie kanały!
+  const PEG_R = 26;
+  const STROKE_W = 10;
+  const ORIGIN = 56; // 56 + 3*96 = 344, marginesy po 56 -> 56 - 48 = 8px od ramki!
 
-  // Dokładna geometria 10 klocków ze zdjęcia planszy 4x4 (Pokręcona układanka — TUWiNM)
-  function buildExactPiecePaths(pieceId) {
-    const cx = (r, c) => GRID_COORDS[c];
-    const cy = (r, c) => GRID_COORDS[r];
-    const o = CHANNEL_OFFSET;
+  const cx = (c) => ORIGIN + c * S;
+  const cy = (r) => ORIGIN + r * S;
 
-    // 1. Fioletowy: lewy górny łuk wokół (0,0), pionowy w dół wzdłuż lewej krawędzi (0,0)-(1,0), odgałęzienie w prawo między (1,0) a (1,1)
-    if (pieceId === "purple") {
-      const x0 = cx(0, 0), y0 = cy(0, 0);
-      const x1 = cx(1, 0), y1 = cy(1, 0);
-      const x2 = cx(1, 1);
-      return [
-        `<path d="M ${x0},${y0 + o} A ${o},${o} 0 1,1 ${x0 - o},${y0} L ${x1 - o},${y1 + o}" fill="none"/>`,
-        `<path d="M ${x1 - o},${y1} L ${x2 - o},${y1}" fill="none"/>`
-      ];
+  // Pomocnicza funkcja rysująca łuk wokół kółka (r, c) o promieniu R między kątami w stopniach (0=prawo, 90=dół, 180=lewo, 270=góra)
+  function arcAround(r, c, deg1, deg2, sweep = 1) {
+    const x0 = cx(c), y0 = cy(r);
+    const rad1 = (deg1 * Math.PI) / 180;
+    const rad2 = (deg2 * Math.PI) / 180;
+    const x1 = x0 + R * Math.cos(rad1);
+    const y1 = y0 + R * Math.sin(rad1);
+    const x2 = x0 + R * Math.cos(rad2);
+    const y2 = y0 + R * Math.sin(rad2);
+    return `M ${x1.toFixed(2)},${y1.toFixed(2)} A ${R},${R} 0 0,${sweep} ${x2.toFixed(2)},${y2.toFixed(2)}`;
+  }
+
+  function segLine(x1, y1, x2, y2) {
+    return `M ${x1.toFixed(2)},${y1.toFixed(2)} L ${x2.toFixed(2)},${y2.toFixed(2)}`;
+  }
+
+  // Dokładne definicje 10 klocków ze zdjęcia Pokręconej układanki (TUWiNM)
+  // Wszystkie współrzędne są w bazowej pozycji ze zdjęcia pudełka!
+  function getBasePiecePrimitives(pieceId) {
+    switch (pieceId) {
+      case "purple":
+        // Fioletowy (lewa góra):
+        // Góra nad (0,0) od 0° (prawo) przez 270° (góra) do 180° (lewo), w dół do lewej strony (1,0),
+        // oraz od 270° (góra) nad (1,0) w lewo (180°) i w dół do 155° przy (1,0)
+        return [
+          arcAround(0, 0, 270, 360, 1),
+          arcAround(0, 0, 180, 270, 1),
+          segLine(cx(0) - R, cy(0), cx(0) - R, cy(1)),
+          arcAround(1, 0, 270, 360, 1),
+          arcAround(1, 0, 155, 270, 1)
+        ];
+
+      case "red":
+        // Czerwony (środek góra):
+        // Zaczyna się z lewej strony (0,1) w dół (155°), idzie łukiem nad (0,1) (180°->360°) i pionowo w dół prawą stroną (0,1)->(1,1) do 25° poniżej środka (1,1)
+        return [
+          arcAround(0, 1, 155, 270, 1),
+          arcAround(0, 1, 270, 360, 1),
+          segLine(cx(1) + R, cy(0), cx(1) + R, cy(1) + R * 0.45)
+        ];
+
+      case "yellow":
+        // Żółty (prawa góra):
+        // Zaczyna się nad (0,2) od 270° w prawo do 360° (szczelina między (0,2) a (0,3)),
+        // schodzi po prawej stronie (0,2) do 90° (pod (0,2)) i zawija w lewo (145°),
+        // a górą przechodzi nad (0,3) (180°->270°->345°)
+        return [
+          arcAround(0, 2, 270, 360, 1),
+          arcAround(0, 2, 0, 145, 1),
+          arcAround(0, 3, 180, 270, 1),
+          arcAround(0, 3, 270, 345, 1)
+        ];
+
+      case "pink":
+        // Różowy (prawy bok, wiersze 0–1):
+        // Prawa krawędź przy (0,3) od 0° w dół przez 90° (pod (0,3)) do 180°,
+        // potem łukiem nad (1,2) (360° -> 270° -> 180°) i dalej w dół lewą stroną (1,2) przez 90° do 35° pod (1,2)
+        return [
+          arcAround(0, 3, 0, 90, 1),
+          arcAround(0, 3, 90, 180, 1),
+          arcAround(1, 2, 270, 360, 0),
+          arcAround(1, 2, 180, 270, 0),
+          arcAround(1, 2, 35, 180, 0)
+        ];
+
+      case "orange":
+        // Pomarańczowy (środek, wiersze 1–2):
+        // Zaczyna się po prawej nad (1,1) (335°), idzie łukiem nad (1,1) (270°->180°),
+        // schodzi lewą stroną (1,1) przez 90° (pod (1,1)) do 0° (szczelina między (1,1) a (1,2)),
+        // następnie idzie łukiem nad (2,2) w lewo (270° -> 180°) i pionowo w dół lewą stroną (2,2) aż do dołu (2,2)
+        return [
+          arcAround(1, 1, 270, 335, 0),
+          arcAround(1, 1, 180, 270, 0),
+          arcAround(1, 1, 0, 180, 0),
+          arcAround(2, 2, 180, 270, 0),
+          segLine(cx(2) - R, cy(2), cx(2) - R, cy(2) + R * 0.55)
+        ];
+
+      case "darkgrey":
+        // Grafitowy (lewy dół):
+        // Łuk nad (2,0) od 335° do 180°, pionowo w dół lewą krawędzią przy (2,0) i (3,0), łuk pod (3,0) od 180° do 25°
+        return [
+          arcAround(2, 0, 270, 335, 0),
+          arcAround(2, 0, 180, 270, 0),
+          segLine(cx(0) - R, cy(2), cx(0) - R, cy(3)),
+          arcAround(3, 0, 90, 180, 0),
+          arcAround(3, 0, 25, 90, 0)
+        ];
+
+      case "brown":
+        // Brązowy (dolny środek-lewo):
+        // Zaczyna się pod (2,0) od 145° w prawo do 0° (szczelina między (2,0) i (2,1)), idzie w górę między nimi (335°),
+        // jednocześnie przechodzi nad (3,1) od 180° do 270° i 360°, oraz schodzi w dół prawą stroną (3,1) do 25°
+        return [
+          arcAround(2, 0, 0, 145, 0),
+          arcAround(2, 0, 335, 360, 0),
+          arcAround(3, 1, 180, 270, 1),
+          arcAround(3, 1, 270, 360, 1),
+          segLine(cx(1) + R, cy(3), cx(1) + R, cy(3) + R * 0.45)
+        ];
+
+      case "lightgrey":
+        // Jasnoszary (krzyż między (2,2), (2,3), (3,2), (3,3)):
+        // Cztery ramiona spotykające się w punkcie centralnym prawego dolnego kwadrantu (cx(2)+R, cy(2)+R)
+        return [
+          segLine(cx(2) + R * 0.15, cy(2) + R, cx(3) - R * 0.15, cy(2) + R),
+          segLine(cx(2) + R, cy(2) + R * 0.15, cx(2) + R, cy(3) - R * 0.15)
+        ];
+
+      case "blue":
+        // Niebieski (prawa krawędź, wiersze 2–3):
+        // Zaczyna się pod (2,3) od 145° w prawo przez 90° do 0° (prawa krawędź),
+        // jednocześnie ma krótkie odgałęzienie w górę przy prawej krawędzi (335°->360°) i ciągnie się pionowo w dół wzdłuż prawej krawędzi (2,3)->(3,3) do 25° pod (3,3)
+        return [
+          arcAround(2, 3, 0, 145, 0),
+          arcAround(2, 3, 335, 360, 0),
+          segLine(cx(3) + R, cy(2), cx(3) + R, cy(3) + R * 0.45)
+        ];
+
+      case "green":
+        // Zielony (sam dół, pod (3,1)-(3,3)):
+        // Zaczyna się po lewej stronie (3,1) (155°), schodzi łukiem pod (3,1) (180°->90°) i biegnie poziomo wzdłuż dolnej krawędzi aż pod (3,3) (65°)
+        return [
+          arcAround(3, 1, 90, 180, 0),
+          segLine(cx(1), cy(3) + R, cx(3) + R * 0.42, cy(3) + R)
+        ];
+
+      default:
+        return [];
     }
-
-    // 2. Czerwony: łuk wokół górnej części (0,1), pionowy w dół prawą stroną (0,1)-(1,1), zawinięcie w lewo pod (1,1) i w górę lewą stroną (1,1)
-    if (pieceId === "red") {
-      const x0 = cx(0, 1), y0 = cy(0, 1);
-      const x1 = cx(1, 1), y1 = cy(1, 1);
-      return [
-        `<path d="M ${x0 - o},${y0 + o} L ${x0 - o},${y0} A ${o},${o} 0 1,1 ${x0 + o},${y0} L ${x1 + o},${y1} A ${o},${o} 0 1,1 ${x1 - o},${y1}" fill="none"/>`
-      ];
-    }
-
-    // 3. Żółty: rozwidlenie w prawym górnym rogu (0,2) i (0,3) z zejściem między (0,2) a (0,3)
-    if (pieceId === "yellow") {
-      const x2 = cx(0, 2), y2 = cy(0, 2);
-      const x3 = cx(0, 3), y3 = cy(0, 3);
-      const midX = (x2 + x3) / 2;
-      const midY = (y2 + y3) / 2;
-      return [
-        `<path d="M ${x2 - o},${y2 + o} L ${x2 - o},${y2} A ${o},${o} 0 0,1 ${midX},${y2 - o} A ${o},${o} 0 0,1 ${x3 + o},${y3} L ${x3 + o},${y3 - o}" fill="none"/>`,
-        `<path d="M ${midX},${y2 - o} L ${midX},${midY}" fill="none"/>`
-      ];
-    }
-
-    // 4. Różowy: górna prawa krawędź w dół przy (0,3), zawinięcie pod (0,3), przejście przez środek do łuku nad (1,2) i zejście w dół przy (1,2)
-    if (pieceId === "pink") {
-      const x03 = cx(0, 3), y03 = cy(0, 3);
-      const x12 = cx(1, 2), y12 = cy(1, 2);
-      const x13 = cx(1, 3), y13 = cy(1, 3);
-      return [
-        `<path d="M ${x03 + o},${y03} L ${x03 + o},${y03 + o} A ${o},${o} 0 1,1 ${x13 - o},${y13 - o} L ${x12 + o},${y12 - o} A ${o},${o} 0 0,0 ${x12 - o},${y12} L ${x12 - o},${y12 + o}" fill="none"/>`
-      ];
-    }
-
-    // 5. Pomarańczowy: łuk wokół (1,1), w dół prawą stroną (1,1)-(2,1), zawinięcie w lewo pod (2,1) i w górę lewą stroną (2,1)
-    if (pieceId === "orange") {
-      const x1 = cx(1, 1), y1 = cy(1, 1);
-      const x2 = cx(2, 1), y2 = cy(2, 1);
-      return [
-        `<path d="M ${x1 - o},${y1 + o} L ${x1 - o},${y1} A ${o},${o} 0 1,1 ${x1 + o},${y1} L ${x2 + o},${y2} A ${o},${o} 0 1,1 ${x2 - o},${y2}" fill="none"/>`
-      ];
-    }
-
-    // 6. Grafitowy: lewy dół — łuk wokół górnej części (2,0), w dół lewą krawędzią (2,0)-(3,0) oraz łuk w prawo pod (3,0)
-    if (pieceId === "darkgrey") {
-      const x2 = cx(2, 0), y2 = cy(2, 0);
-      const x3 = cx(3, 0), y3 = cy(3, 0);
-      const x31 = cx(3, 1);
-      return [
-        `<path d="M ${x2 + o},${y2 - o} A ${o},${o} 0 0,0 ${x2 - o},${y2} L ${x3 - o},${y3} A ${o},${o} 0 0,0 ${x3},${y3 + o} L ${x31 - o},${y3 + o}" fill="none"/>`
-      ];
-    }
-
-    // 7. Brązowy: poziomy łącznik od lewej strony (2,0)-(2,1), pionowy w dół między (2,1)-(3,1) z rozwidleniem
-    if (pieceId === "brown") {
-      const x20 = cx(2, 0), y20 = cy(2, 0);
-      const x21 = cx(2, 1), y21 = cy(2, 1);
-      const x31 = cx(3, 1), y31 = cy(3, 1);
-      const midX = (x21 + x31) / 2;
-      const midY = (y21 + y31) / 2;
-      return [
-        `<path d="M ${x20 + o},${y20 + o} L ${x21 - o},${y21 + o} A ${o},${o} 0 0,0 ${midX},${midY} L ${midX},${y31 + o}" fill="none"/>`,
-        `<path d="M ${x21 - o},${y21 + o} L ${x21 + o},${y21 + o}" fill="none"/>`
-      ];
-    }
-
-    // 8. Jasnoszary: krzyżyk pośrodku dolnej prawej sekcji (między (2,2), (2,3), (3,2), (3,3))
-    if (pieceId === "lightgrey") {
-      const x2 = cx(2, 2), x3 = cx(2, 3);
-      const y2 = cy(2, 2), y3 = cy(3, 2);
-      const hx1 = x2 + o, hx2 = x3 - o, hy = (y2 + y3) / 2;
-      const vy1 = y2 + o, vy2 = y3 - o, vx = (x2 + x3) / 2;
-      return [
-        `<line x1="${hx1}" y1="${hy}" x2="${hx2}" y2="${hy}"/>`,
-        `<line x1="${vx}" y1="${vy1}" x2="${vx}" y2="${vy2}"/>`
-      ];
-    }
-
-    // 9. Niebieski: prawa krawędź — rozwidlenie nad i pod (2,3) oraz pionowy odcinek w dół przy (2,3)-(3,3)
-    if (pieceId === "blue") {
-      const x2 = cx(2, 3), y2 = cy(2, 3);
-      const x3 = cx(3, 3), y3 = cy(3, 3);
-      return [
-        `<path d="M ${x2 - o},${y2 - o} A ${o},${o} 0 0,1 ${x2 + o},${y2} L ${x3 + o},${y3 + o}" fill="none"/>`,
-        `<path d="M ${x2 + o},${y2} A ${o},${o} 0 0,1 ${x2 - o},${y2 + o}" fill="none"/>`
-      ];
-    }
-
-    // 10. Zielony: dół — łuk wokół (3,1) w prawo i długi odcinek poziomy wzdłuż dolnej krawędzi pod (3,1)-(3,3)
-    if (pieceId === "green") {
-      const x31 = cx(3, 1), y31 = cy(3, 1);
-      const x33 = cx(3, 3);
-      return [
-        `<path d="M ${x31 - o},${y31} A ${o},${o} 0 0,0 ${x31},${y31 + o} L ${x33 + o},${y31 + o}" fill="none"/>`
-      ];
-    }
-
-    return [];
   }
 
   const PIECES = [
-    { id: "purple", name: "Fioletowy", color: "#7e22ce" },
-    { id: "red", name: "Czerwony", color: "#dc2626" },
-    { id: "yellow", name: "Żółty", color: "#eab308" },
-    { id: "pink", name: "Różowy", color: "#ec4899" },
-    { id: "orange", name: "Pomarańczowy", color: "#ea580c" },
-    { id: "darkgrey", name: "Grafitowy", color: "#3f3f46" },
-    { id: "brown", name: "Brązowy", color: "#92400e" },
-    { id: "lightgrey", name: "Jasnoszary", color: "#a1a1aa" },
-    { id: "blue", name: "Niebieski", color: "#0284c7" },
-    { id: "green", name: "Zielony", color: "#84cc16" }
+    { id: "purple", name: "Fioletowy", color: "#7e22ce", baseR: 0, baseC: 0 },
+    { id: "red", name: "Czerwony", color: "#dc2626", baseR: 0, baseC: 1 },
+    { id: "yellow", name: "Żółty", color: "#eab308", baseR: 0, baseC: 2 },
+    { id: "pink", name: "Różowy", color: "#ec4899", baseR: 0, baseC: 2 },
+    { id: "orange", name: "Pomarańczowy", color: "#ea580c", baseR: 1, baseC: 1 },
+    { id: "darkgrey", name: "Grafitowy", color: "#3f3f46", baseR: 2, baseC: 0 },
+    { id: "brown", name: "Brązowy", color: "#92400e", baseR: 2, baseC: 0 },
+    { id: "lightgrey", name: "Jasnoszary", color: "#a1a1aa", baseR: 2, baseC: 2 },
+    { id: "blue", name: "Niebieski", color: "#0284c7", baseR: 2, baseC: 3 },
+    { id: "green", name: "Zielony", color: "#84cc16", baseR: 3, baseC: 1 }
   ];
 
-  // Siatka komórek kanałowych 7x7 na potrzeby sprawdzania kolizji, wyjścia poza planszę i braku stykania kolorów
+  // Komórki zajmowane przez każdy klocek w siatce kanałowej 7x7 (0..6):
+  // indeksy parzyste (0,2,4,6) = oś kółek 0..3; indeksy nieparzyste (1,3,5) = przerwy między kółkami.
+  // Każda baza jest przesunięta tak, by po wywołaniu (dr, dc) na planszy 4x4 idealnie odpowiadała pozycji wektorowej SVG!
   function getPieceBaseCells(pieceId) {
     const map = {
-      purple: [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,1]],
-      red: [[0,1],[0,2],[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[2,1]],
-      yellow: [[0,3],[0,4],[0,5],[1,4],[2,4]],
-      pink: [[0,6],[1,6],[2,5],[2,4],[2,3],[3,3],[3,4]],
-      orange: [[2,1],[2,2],[2,3],[3,3],[4,3],[5,3],[5,2],[5,1],[4,1]],
-      darkgrey: [[3,1],[4,0],[5,0],[6,0],[6,1]],
-      brown: [[5,0],[5,1],[5,2],[6,2]],
-      lightgrey: [[4,3],[4,4],[4,5],[3,4],[5,4]],
-      blue: [[3,6],[4,6],[4,5],[5,6],[6,6]],
-      green: [[5,1],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6]]
+      purple: [[0,0],[0,1],[1,0],[2,0],[2,1]],
+      red: [[0,1],[0,2],[0,3],[1,3],[2,3]],
+      yellow: [[0,3],[0,4],[0,5],[1,5],[2,5],[0,6]],
+      pink: [[0,6],[1,6],[2,5],[2,4],[3,3],[4,3]],
+      orange: [[2,1],[2,2],[2,3],[3,1],[4,1],[4,2],[4,3],[5,3]],
+      darkgrey: [[4,0],[4,1],[5,0],[6,0],[6,1]],
+      brown: [[5,0],[5,1],[5,2],[6,3]],
+      lightgrey: [[4,5],[5,4],[5,5],[5,6],[6,5]],
+      blue: [[4,6],[5,5],[5,6],[6,6]],
+      green: [[6,1],[6,2],[6,3],[6,4],[6,5],[6,6]]
     };
     return map[pieceId] || [];
+  }
+
+  // Obliczamy środek lokalny każdego klocka w jednostkach SVG oraz w siatce 7x7,
+  // aby po przesunięciu, obrocie i odbiciu rysunek SVG pokrywał się 1:1 z komórkami kolizji!
+  function getPieceAnchorSvg(pieceId) {
+    // Zwraca środek bounding-boxa klocka w bazowej pozycji SVG (400x400) i jego bazowy lewy-górny róg w siatce 7x7
+    const cells = getPieceBaseCells(pieceId);
+    const minR = Math.min(...cells.map(p => p[0]));
+    const maxR = Math.max(...cells.map(p => p[0]));
+    const minC = Math.min(...cells.map(p => p[1]));
+    const maxC = Math.max(...cells.map(p => p[1]));
+    const centerR = (minR + maxR) / 2;
+    const centerC = (minC + maxC) / 2;
+    return {
+      minR,
+      minC,
+      centerSvgX: ORIGIN + (centerC / 2) * S,
+      centerSvgY: ORIGIN + (centerR / 2) * S
+    };
   }
 
   function buildPieceVariants(pieceId) {
@@ -783,41 +828,64 @@
   }
 
   const PIECE_VARIANTS = {};
+  const PIECE_ANCHORS = {};
   PIECES.forEach(p => {
     PIECE_VARIANTS[p.id] = buildPieceVariants(p.id);
+    PIECE_ANCHORS[p.id] = getPieceAnchorSvg(p.id);
   });
 
-  function renderPieceSvgContent(piece, flip, rot, highlight = false) {
-    const transformStr = `translate(200,200) scale(${flip ? -1 : 1}, 1) rotate(${rot * 90}) translate(-200,-200)`;
-    const rawPaths = buildExactPiecePaths(piece.id)
-      .map(p => p.replace('<path ', `<path stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round" stroke-linejoin="round" `)
-                 .replace('<line ', `<line stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round" `))
+  // Renderuje klocek na planszy w pozycji (r, c) siatki 7x7 lub wycentrowany w miniaturce zasobnika
+  function renderPieceSvgContent(piece, flip, rot, targetPos = null, highlight = false) {
+    const anchor = PIECE_ANCHORS[piece.id];
+    const variants = PIECE_VARIANTS[piece.id];
+    const v = variants.find(item => item.flip === flip && item.rot === rot) || variants[0];
+
+    let destCenterX = 200;
+    let destCenterY = 200;
+    let scalePreview = 1;
+
+    if (targetPos) {
+      // Pozycja na planszy 4x4 (r, c to lewy górny róg w siatce 7x7)
+      const boardCenterR = targetPos.r + (v.height - 1) / 2;
+      const boardCenterC = targetPos.c + (v.width - 1) / 2;
+      destCenterX = ORIGIN + (boardCenterC / 2) * S;
+      destCenterY = ORIGIN + (boardCenterR / 2) * S;
+    } else {
+      // Miniaturka w zasobniku: lekko powiększona, żeby dobrze było widać kształt
+      scalePreview = 1.35;
+    }
+
+    const transformStr = `translate(${destCenterX.toFixed(2)},${destCenterY.toFixed(2)}) scale(${scalePreview}) scale(${flip ? -1 : 1}, 1) rotate(${rot * 90}) translate(${(-anchor.centerSvgX).toFixed(2)},${(-anchor.centerSvgY).toFixed(2)})`;
+
+    const rawPaths = getBasePiecePrimitives(piece.id)
+      .map(p => p.replace('<path ', `<path stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round" stroke-linejoin="round" `))
       .join("");
 
     return `
       <g transform="${transformStr}">
-        ${highlight ? `<g opacity="0.30" filter="blur(3px)">${rawPaths}</g>` : ""}
+        ${highlight ? `<g opacity="0.32" filter="blur(3px)">${rawPaths}</g>` : ""}
         ${rawPaths}
       </g>
     `;
   }
 
+  // 24 rundy z instrukcji — pozycje startowe klocków z ulotki (wszystkie w układzie 7x7)
   const LEVELS = [
     { id: 1, title: "Runda 1", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
       { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 },
-      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
+      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
     ]},
     { id: 2, title: "Runda 2", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
       { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
     ]},
     { id: 3, title: "Runda 3", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
       { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 }
+      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
     ]},
     { id: 4, title: "Runda 4", preset: [
       { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
@@ -827,7 +895,7 @@
     { id: 5, title: "Runda 5", preset: [
       { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
       { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
     ]},
     { id: 6, title: "Runda 6", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
@@ -841,8 +909,8 @@
     ]},
     { id: 8, title: "Runda 8", preset: [
       { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 },
-      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 },
+      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
     ]},
     { id: 9, title: "Runda 9", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
@@ -858,19 +926,19 @@
     ]},
     { id: 12, title: "Runda 12", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 }
+      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
     ]},
     { id: 13, title: "Runda 13", preset: [
       { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
     ]},
     { id: 14, title: "Runda 14", preset: [
       { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
-      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
     ]},
     { id: 15, title: "Runda 15", preset: [
       { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
-      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 }
+      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
     ]},
     { id: 16, title: "Runda 16", preset: [
       { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
@@ -878,15 +946,15 @@
     ]},
     { id: 17, title: "Runda 17", preset: [
       { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 },
-      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
     ]},
     { id: 18, title: "Runda 18", preset: [
       { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+      { pieceId: "green", r: 6, c: 1, flip: false, rot: 0 }
     ]},
     { id: 19, title: "Runda 19", preset: [
-      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 },
-      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 }
+      { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
+      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
     ]},
     { id: 20, title: "Runda 20", preset: [
       { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
@@ -896,13 +964,13 @@
       { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 }
     ]},
     { id: 22, title: "Runda 22", preset: [
-      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 }
+      { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
     ]},
     { id: 23, title: "Runda 23", preset: [
       { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
     ]},
     { id: 24, title: "Runda 24", preset: [
-      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+      { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
     ]}
   ];
 
@@ -913,7 +981,7 @@
   let moves = 0;
   let seconds = 0;
   let timerInterval = null;
-  let solvedLevels = new Set(JSON.parse(localStorage.getItem("pokrecona_solved_2026") || "[]"));
+  let solvedLevels = new Set(JSON.parse(localStorage.getItem("pokrecona_solved_v2") || "[]"));
   const trayPreviewOrient = {};
 
   const boardSvg = document.getElementById("boardSvg");
@@ -1033,21 +1101,14 @@
     const badPieces = new Set([...check.outOfBounds]);
     check.touchingPairs.forEach(pair => pair.split("+").forEach(id => badPieces.add(id)));
 
-    let gridLines = "";
-    for (let i = 0; i < 4; i++) {
-      const pos = GRID_COORDS[i];
-      gridLines += `<line x1="${pos}" y1="16" x2="${pos}" y2="384" stroke="rgba(0,0,0,0.06)" stroke-width="1" stroke-dasharray="4 4"/>`;
-      gridLines += `<line x1="16" y1="${pos}" x2="384" y2="${pos}" stroke="rgba(0,0,0,0.06)" stroke-width="1" stroke-dasharray="4 4"/>`;
-    }
-
     let pegsSvg = "";
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
         pegsSvg += `
-          <circle cx="${GRID_COORDS[c]}" cy="${GRID_COORDS[r]}" r="${PEG_R}"
-            fill="var(--peg-fill)" stroke="var(--peg-stroke)" stroke-width="2.5"/>
-          <circle cx="${GRID_COORDS[c]}" cy="${GRID_COORDS[r]}" r="${PEG_R - 5}"
-            fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.2"/>
+          <circle cx="${cx(c)}" cy="${cy(r)}" r="${PEG_R}"
+            fill="var(--peg-fill)" stroke="var(--peg-stroke)" stroke-width="2.2"/>
+          <circle cx="${cx(c)}" cy="${cy(r)}" r="${PEG_R - 4}"
+            fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1"/>
         `;
       }
     }
@@ -1059,14 +1120,13 @@
       const isSelected = selectedPieceId === pid;
       piecesSvg += `
         <g data-board-piece="${pid}" style="cursor:grab;">
-          ${renderPieceSvgContent(piece, item.flip, item.rot, isSelected)}
+          ${renderPieceSvgContent(piece, item.flip, item.rot, { r: item.r, c: item.c }, isSelected)}
           ${isBad ? `<rect x="4" y="4" width="392" height="392" rx="10" fill="none" stroke="#ef4444" stroke-width="4" opacity="0.65"/>` : ""}
-          ${item.locked ? `<circle cx="${GRID_COORDS[0]}" cy="${GRID_COORDS[0]}" r="7" fill="#18181b" opacity="0.7"/>` : ""}
         </g>
       `;
     }
 
-    boardSvg.innerHTML = `${gridLines}${pegsSvg}${piecesSvg}`;
+    boardSvg.innerHTML = `${pegsSvg}${piecesSvg}`;
 
     const count = Object.keys(placed).length;
     document.getElementById("placedCount").textContent = `${count}/10`;
@@ -1082,7 +1142,7 @@
       statusBanner.className = "status-banner success";
       statusBanner.textContent = `Brawo! Runda ${LEVELS[currentLevelIdx].id} ułożona poprawnie!`;
       solvedLevels.add(LEVELS[currentLevelIdx].id);
-      localStorage.setItem("pokrecona_solved_2026", JSON.stringify([...solvedLevels]));
+      localStorage.setItem("pokrecona_solved_v2", JSON.stringify([...solvedLevels]));
       renderLevelsBar();
       stopTimer();
     } else {
@@ -1106,7 +1166,7 @@
       slot.className = `piece-slot ${isSelected ? "selected" : ""} ${isLocked ? "locked" : ""} ${isPlaced ? "on-board-hint" : ""}`;
       slot.dataset.pieceId = piece.id;
       slot.innerHTML = `
-        <svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, isSelected)}</svg>
+        <svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, null, isSelected)}</svg>
         <span class="piece-tag">${isLocked ? "Start" : isPlaced ? "Na planszy" : piece.name}</span>
       `;
 
@@ -1188,8 +1248,9 @@
     const svgX = ((clientX - rect.left) / rect.width) * 400;
     const svgY = ((clientY - rect.top) / rect.height) * 400;
 
-    const rawC = Math.round(((svgX - 22) / 356) * 6);
-    const rawR = Math.round(((svgY - 22) / 356) * 6);
+    // Odwracamy wzór ORIGIN + (grid7 / 2) * S:
+    const rawC = Math.round(((svgX - ORIGIN) / S) * 2);
+    const rawR = Math.round(((svgY - ORIGIN) / S) * 2);
 
     const variants = PIECE_VARIANTS[pieceId];
     const v = variants.find(item => item.flip === flip && item.rot === rot) || variants[0];
@@ -1216,7 +1277,7 @@
     const size = Math.min(boardWrap.getBoundingClientRect().width || 340, 360);
     floatingDrag.style.width = `${size}px`;
     floatingDrag.style.height = `${size}px`;
-    floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, true)}</svg>`;
+    floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, null, true)}</svg>`;
     floatingDrag.style.display = "block";
 
     const liftY = e.pointerType === "touch" ? -42 : 0;
@@ -1239,7 +1300,7 @@
     const size = boardWrap.getBoundingClientRect().width || 360;
     floatingDrag.style.width = `${size}px`;
     floatingDrag.style.height = `${size}px`;
-    floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, true)}</svg>`;
+    floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, null, true)}</svg>`;
     floatingDrag.style.display = "block";
 
     const liftY = e.pointerType === "touch" ? -36 : 0;
