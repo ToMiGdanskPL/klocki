@@ -354,7 +354,7 @@
 
   .pieces-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(114px, 1fr));
     gap: 10px;
   }
 
@@ -376,7 +376,7 @@
   }
 
   .piece-slot.locked {
-    opacity: 0.45;
+    opacity: 0.52;
     cursor: not-allowed;
   }
 
@@ -400,7 +400,7 @@
     font-weight: 700;
     padding: 1px 5px;
     border-radius: 6px;
-    background: rgba(0,0,0,0.65);
+    background: rgba(0,0,0,0.68);
     color: #fff;
     pointer-events: none;
   }
@@ -422,7 +422,6 @@
     display: block;
   }
 
-  /* Modal instrukcji */
   .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -565,7 +564,7 @@
     </div>
   </main>
 
-  <footer>Created by ToMi with AI • v1.0.0</footer>
+  <footer>Created by ToMi with AI • v1.2.0</footer>
 </div>
 
 <div class="floating-drag" id="floatingDrag"></div>
@@ -594,180 +593,157 @@
 
 <script>
 (() => {
-  // Siatka 4x4 kółek: x i y dla kolumn/wierszy 0..3 w widoku 400x400
   const GRID_COORDS = [55, 151.6667, 248.3333, 345];
   const PEG_R = 23;
-  const CHANNEL_OFFSET = 32; // odległość toru ścieżki od środka kółka
+  const CHANNEL_OFFSET = 32;
   const STROKE_W = 8.5;
 
-  // 10 klocków zidentyfikowanych według zdjęcia pudełka Pokręcona układanka (TUWiNM)
-  // Każdy klocek składa się z segmentów wyznaczonych przez punkty na siatce kółek (r, c) oraz kierunek/przesunięcie.
-  // Definiujemy klocki bezpośrednio jako listę segmentów w układzie lokalnym, gdzie jednostka to krok między kółkami.
-  const PIECES = [
-    {
-      id: "purple",
-      name: "Fioletowy",
-      color: "#7e22ce",
-      // Lewa krawędź: od góry (0,0) przez środek lewej (1,0) do (2,0) w postaci dwóch łuków z lewej strony kółek
-      segments: [
-        { type: "arcLeft", r: 0, c: 0, startDeg: 90, endDeg: 270 },
-        { type: "arcLeft", r: 1, c: 0, startDeg: 90, endDeg: 270 }
-      ]
-    },
-    {
-      id: "red",
-      name: "Czerwony",
-      color: "#dc2626",
-      // Górny łuk nad (0,1), w dół prawą stroną (0,1) i (1,1) oraz wygięcie w lewo pod (1,1)
-      segments: [
-        { type: "arcTop", r: 0, c: 1, startDeg: 180, endDeg: 360 },
-        { type: "lineRight", r: 0, c: 1 },
-        { type: "lineRight", r: 1, c: 1 },
-        { type: "arcBottom", r: 1, c: 1, startDeg: 0, endDeg: 180 }
-      ]
-    },
-    {
-      id: "yellow",
-      name: "Żółty",
-      color: "#eab308",
-      // Górna prawa część: rozwidlenie nad (0,2) i (0,3) z zejściem w dół między (0,2) a (0,3)
-      segments: [
-        { type: "arcTop", r: 0, c: 2, startDeg: 180, endDeg: 360 },
-        { type: "arcTop", r: 0, c: 3, startDeg: 180, endDeg: 360 },
-        { type: "vMid", r: 0, c: 2 }
-      ]
-    },
-    {
-      id: "pink",
-      name: "Różowy",
-      color: "#ec4899",
-      // Zygzak po prawej górze: łuk pod (0,3), poziomy odcinek między (0,3) i (1,3), łuk nad (1,2)
-      segments: [
-        { type: "arcBottom", r: 0, c: 3, startDeg: 0, endDeg: 180 },
-        { type: "hMid", r: 0, c: 2 },
-        { type: "arcTop", r: 1, c: 2, startDeg: 180, endDeg: 360 }
-      ]
-    },
-    {
-      id: "orange",
-      name: "Pomarańczowy",
-      color: "#ea580c",
-      // Lewy środek: łuk nad (1,1), w dół lewą stroną (1,1), łuk pod (2,1)
-      segments: [
-        { type: "arcTop", r: 1, c: 1, startDeg: 180, endDeg: 360 },
-        { type: "lineLeft", r: 1, c: 1 },
-        { type: "arcBottom", r: 2, c: 1, startDeg: 0, endDeg: 180 }
-      ]
-    },
-    {
-      id: "darkgrey",
-      name: "Grafitowy",
-      color: "#3f3f46",
-      // Lewy dół: w dół wzdłuż lewej krawędzi (2,0) i (3,0) oraz łuk pod (3,0)
-      segments: [
-        { type: "lineLeft", r: 2, c: 0 },
-        { type: "lineLeft", r: 3, c: 0 },
-        { type: "arcBottom", r: 3, c: 0, startDeg: 0, endDeg: 180 }
-      ]
-    },
-    {
-      id: "brown",
-      name: "Brązowy",
-      color: "#92400e",
-      // Dolny środek: poziomy łącznik między (2,0)-(2,1), pionowy w dół między (2,1)-(3,1), łuk pod (3,1)
-      segments: [
-        { type: "hMid", r: 2, c: 0 },
-        { type: "vMid", r: 2, c: 1 },
-        { type: "arcBottom", r: 3, c: 1, startDeg: 0, endDeg: 180 }
-      ]
-    },
-    {
-      id: "lightgrey",
-      name: "Jasnoszary",
-      color: "#a1a1aa",
-      // Krzyżyk między kółkami (2,2) i (2,3)
-      segments: [
-        { type: "hMid", r: 2, c: 2 },
-        { type: "vMid", r: 2, c: 2 }
-      ]
-    },
-    {
-      id: "blue",
-      name: "Niebieski",
-      color: "#0284c7",
-      // Prawa krawędź: odgałęzienie nad (2,3) i pod (2,3) oraz pionowy odcinek wzdłuż prawej krawędzi (2,3)-(3,3)
-      segments: [
-        { type: "arcTop", r: 2, c: 3, startDeg: 180, endDeg: 360 },
-        { type: "arcBottom", r: 2, c: 3, startDeg: 0, endDeg: 180 },
-        { type: "lineRight", r: 2, c: 3 },
-        { type: "lineRight", r: 3, c: 3 }
-      ]
-    },
-    {
-      id: "green",
-      name: "Zielony",
-      color: "#84cc16",
-      // Dolna krawędź: łuk pod (3,1) oraz poziomy odcinek pod (3,1), (3,2) i (3,3)
-      segments: [
-        { type: "arcBottom", r: 3, c: 1, startDeg: 0, endDeg: 180 },
-        { type: "lineBottom", r: 3, c: 1 },
-        { type: "lineBottom", r: 3, c: 2 }
-      ]
-    }
-  ];
+  // Dokładna geometria 10 klocków ze zdjęcia planszy 4x4 (Pokręcona układanka — TUWiNM)
+  function buildExactPiecePaths(pieceId) {
+    const cx = (r, c) => GRID_COORDS[c];
+    const cy = (r, c) => GRID_COORDS[r];
+    const o = CHANNEL_OFFSET;
 
-  // Przekształcamy każdy segment na zbiór dyskretnych punktów/komórek "kanałowych" w siatce 9x9
-  // (współrzędne siatki rowków: parzyste = na linii kółek 0,2,4,6, nieparzyste = pomiędzy kółkami 1,3,5)
-  // Dzięki temu możemy dokładnie sprawdzać kolizje, wyjście poza planszę oraz brak stykania się kolorów!
-  const STEP = 96.6667;
-
-  function segToCells(seg) {
-    // Siatka kanałów ma rozmiary 7x7:
-    // indeksy 0, 2, 4, 6 odpowiadają pozycjom kółek 0, 1, 2, 3
-    // indeksy 1, 3, 5 odpowiadają przerwom między kółkami
-    const r0 = seg.r * 2;
-    const c0 = seg.c * 2;
-    switch (seg.type) {
-      case "arcTop":
-        return [[r0 - 1, c0 - 1], [r0 - 1, c0], [r0 - 1, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "arcBottom":
-        return [[r0 + 1, c0 - 1], [r0 + 1, c0], [r0 + 1, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "arcLeft":
-        return [[r0 - 1, c0 - 1], [r0, c0 - 1], [r0 + 1, c0 - 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "arcRight":
-        return [[r0 - 1, c0 + 1], [r0, c0 + 1], [r0 + 1, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "lineLeft":
-        return [[r0, c0 - 1], [r0 + 1, c0 - 1], [r0 + 2, c0 - 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "lineRight":
-        return [[r0, c0 + 1], [r0 + 1, c0 + 1], [r0 + 2, c0 + 1]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "lineTop":
-        return [[r0 - 1, c0], [r0 - 1, c0 + 1], [r0 - 1, c0 + 2]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "lineBottom":
-        return [[r0 + 1, c0], [r0 + 1, c0 + 1], [r0 + 1, c0 + 2]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "hMid":
-        return [[r0, c0], [r0, c0 + 1], [r0, c0 + 2]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      case "vMid":
-        return [[r0, c0], [r0 + 1, c0], [r0 + 2, c0]].filter(([r, c]) => r >= 0 && r <= 6 && c >= 0 && c <= 6);
-      default:
-        return [];
+    // 1. Fioletowy: lewy górny łuk wokół (0,0), pionowy w dół wzdłuż lewej krawędzi (0,0)-(1,0), odgałęzienie w prawo między (1,0) a (1,1)
+    if (pieceId === "purple") {
+      const x0 = cx(0, 0), y0 = cy(0, 0);
+      const x1 = cx(1, 0), y1 = cy(1, 0);
+      const x2 = cx(1, 1);
+      return [
+        `<path d="M ${x0},${y0 + o} A ${o},${o} 0 1,1 ${x0 - o},${y0} L ${x1 - o},${y1 + o}" fill="none"/>`,
+        `<path d="M ${x1 - o},${y1} L ${x2 - o},${y1}" fill="none"/>`
+      ];
     }
+
+    // 2. Czerwony: łuk wokół górnej części (0,1), pionowy w dół prawą stroną (0,1)-(1,1), zawinięcie w lewo pod (1,1) i w górę lewą stroną (1,1)
+    if (pieceId === "red") {
+      const x0 = cx(0, 1), y0 = cy(0, 1);
+      const x1 = cx(1, 1), y1 = cy(1, 1);
+      return [
+        `<path d="M ${x0 - o},${y0 + o} L ${x0 - o},${y0} A ${o},${o} 0 1,1 ${x0 + o},${y0} L ${x1 + o},${y1} A ${o},${o} 0 1,1 ${x1 - o},${y1}" fill="none"/>`
+      ];
+    }
+
+    // 3. Żółty: rozwidlenie w prawym górnym rogu (0,2) i (0,3) z zejściem między (0,2) a (0,3)
+    if (pieceId === "yellow") {
+      const x2 = cx(0, 2), y2 = cy(0, 2);
+      const x3 = cx(0, 3), y3 = cy(0, 3);
+      const midX = (x2 + x3) / 2;
+      const midY = (y2 + y3) / 2;
+      return [
+        `<path d="M ${x2 - o},${y2 + o} L ${x2 - o},${y2} A ${o},${o} 0 0,1 ${midX},${y2 - o} A ${o},${o} 0 0,1 ${x3 + o},${y3} L ${x3 + o},${y3 - o}" fill="none"/>`,
+        `<path d="M ${midX},${y2 - o} L ${midX},${midY}" fill="none"/>`
+      ];
+    }
+
+    // 4. Różowy: górna prawa krawędź w dół przy (0,3), zawinięcie pod (0,3), przejście przez środek do łuku nad (1,2) i zejście w dół przy (1,2)
+    if (pieceId === "pink") {
+      const x03 = cx(0, 3), y03 = cy(0, 3);
+      const x12 = cx(1, 2), y12 = cy(1, 2);
+      const x13 = cx(1, 3), y13 = cy(1, 3);
+      return [
+        `<path d="M ${x03 + o},${y03} L ${x03 + o},${y03 + o} A ${o},${o} 0 1,1 ${x13 - o},${y13 - o} L ${x12 + o},${y12 - o} A ${o},${o} 0 0,0 ${x12 - o},${y12} L ${x12 - o},${y12 + o}" fill="none"/>`
+      ];
+    }
+
+    // 5. Pomarańczowy: łuk wokół (1,1), w dół prawą stroną (1,1)-(2,1), zawinięcie w lewo pod (2,1) i w górę lewą stroną (2,1)
+    if (pieceId === "orange") {
+      const x1 = cx(1, 1), y1 = cy(1, 1);
+      const x2 = cx(2, 1), y2 = cy(2, 1);
+      return [
+        `<path d="M ${x1 - o},${y1 + o} L ${x1 - o},${y1} A ${o},${o} 0 1,1 ${x1 + o},${y1} L ${x2 + o},${y2} A ${o},${o} 0 1,1 ${x2 - o},${y2}" fill="none"/>`
+      ];
+    }
+
+    // 6. Grafitowy: lewy dół — łuk wokół górnej części (2,0), w dół lewą krawędzią (2,0)-(3,0) oraz łuk w prawo pod (3,0)
+    if (pieceId === "darkgrey") {
+      const x2 = cx(2, 0), y2 = cy(2, 0);
+      const x3 = cx(3, 0), y3 = cy(3, 0);
+      const x31 = cx(3, 1);
+      return [
+        `<path d="M ${x2 + o},${y2 - o} A ${o},${o} 0 0,0 ${x2 - o},${y2} L ${x3 - o},${y3} A ${o},${o} 0 0,0 ${x3},${y3 + o} L ${x31 - o},${y3 + o}" fill="none"/>`
+      ];
+    }
+
+    // 7. Brązowy: poziomy łącznik od lewej strony (2,0)-(2,1), pionowy w dół między (2,1)-(3,1) z rozwidleniem
+    if (pieceId === "brown") {
+      const x20 = cx(2, 0), y20 = cy(2, 0);
+      const x21 = cx(2, 1), y21 = cy(2, 1);
+      const x31 = cx(3, 1), y31 = cy(3, 1);
+      const midX = (x21 + x31) / 2;
+      const midY = (y21 + y31) / 2;
+      return [
+        `<path d="M ${x20 + o},${y20 + o} L ${x21 - o},${y21 + o} A ${o},${o} 0 0,0 ${midX},${midY} L ${midX},${y31 + o}" fill="none"/>`,
+        `<path d="M ${x21 - o},${y21 + o} L ${x21 + o},${y21 + o}" fill="none"/>`
+      ];
+    }
+
+    // 8. Jasnoszary: krzyżyk pośrodku dolnej prawej sekcji (między (2,2), (2,3), (3,2), (3,3))
+    if (pieceId === "lightgrey") {
+      const x2 = cx(2, 2), x3 = cx(2, 3);
+      const y2 = cy(2, 2), y3 = cy(3, 2);
+      const hx1 = x2 + o, hx2 = x3 - o, hy = (y2 + y3) / 2;
+      const vy1 = y2 + o, vy2 = y3 - o, vx = (x2 + x3) / 2;
+      return [
+        `<line x1="${hx1}" y1="${hy}" x2="${hx2}" y2="${hy}"/>`,
+        `<line x1="${vx}" y1="${vy1}" x2="${vx}" y2="${vy2}"/>`
+      ];
+    }
+
+    // 9. Niebieski: prawa krawędź — rozwidlenie nad i pod (2,3) oraz pionowy odcinek w dół przy (2,3)-(3,3)
+    if (pieceId === "blue") {
+      const x2 = cx(2, 3), y2 = cy(2, 3);
+      const x3 = cx(3, 3), y3 = cy(3, 3);
+      return [
+        `<path d="M ${x2 - o},${y2 - o} A ${o},${o} 0 0,1 ${x2 + o},${y2} L ${x3 + o},${y3 + o}" fill="none"/>`,
+        `<path d="M ${x2 + o},${y2} A ${o},${o} 0 0,1 ${x2 - o},${y2 + o}" fill="none"/>`
+      ];
+    }
+
+    // 10. Zielony: dół — łuk wokół (3,1) w prawo i długi odcinek poziomy wzdłuż dolnej krawędzi pod (3,1)-(3,3)
+    if (pieceId === "green") {
+      const x31 = cx(3, 1), y31 = cy(3, 1);
+      const x33 = cx(3, 3);
+      return [
+        `<path d="M ${x31 - o},${y31} A ${o},${o} 0 0,0 ${x31},${y31 + o} L ${x33 + o},${y31 + o}" fill="none"/>`
+      ];
+    }
+
+    return [];
   }
 
-  function buildPieceVariants(piece) {
-    // Generujemy 4 obroty (0, 90, 180, 270) x 2 odbicia (false, true)
-    // Każda orientacja ma unikalny zestaw komórek w lokalnym układzie 7x7
-    const baseCells = [];
-    const seen = new Set();
-    for (const s of piece.segments) {
-      for (const [r, c] of segToCells(s)) {
-        const key = `${r},${c}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          baseCells.push([r, c]);
-        }
-      }
-    }
+  const PIECES = [
+    { id: "purple", name: "Fioletowy", color: "#7e22ce" },
+    { id: "red", name: "Czerwony", color: "#dc2626" },
+    { id: "yellow", name: "Żółty", color: "#eab308" },
+    { id: "pink", name: "Różowy", color: "#ec4899" },
+    { id: "orange", name: "Pomarańczowy", color: "#ea580c" },
+    { id: "darkgrey", name: "Grafitowy", color: "#3f3f46" },
+    { id: "brown", name: "Brązowy", color: "#92400e" },
+    { id: "lightgrey", name: "Jasnoszary", color: "#a1a1aa" },
+    { id: "blue", name: "Niebieski", color: "#0284c7" },
+    { id: "green", name: "Zielony", color: "#84cc16" }
+  ];
 
+  // Siatka komórek kanałowych 7x7 na potrzeby sprawdzania kolizji, wyjścia poza planszę i braku stykania kolorów
+  function getPieceBaseCells(pieceId) {
+    const map = {
+      purple: [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,1]],
+      red: [[0,1],[0,2],[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[2,1]],
+      yellow: [[0,3],[0,4],[0,5],[1,4],[2,4]],
+      pink: [[0,6],[1,6],[2,5],[2,4],[2,3],[3,3],[3,4]],
+      orange: [[2,1],[2,2],[2,3],[3,3],[4,3],[5,3],[5,2],[5,1],[4,1]],
+      darkgrey: [[3,1],[4,0],[5,0],[6,0],[6,1]],
+      brown: [[5,0],[5,1],[5,2],[6,2]],
+      lightgrey: [[4,3],[4,4],[4,5],[3,4],[5,4]],
+      blue: [[3,6],[4,6],[4,5],[5,6],[6,6]],
+      green: [[5,1],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6]]
+    };
+    return map[pieceId] || [];
+  }
+
+  function buildPieceVariants(pieceId) {
+    const baseCells = getPieceBaseCells(pieceId);
     const variants = [];
     for (let flip = 0; flip <= 1; flip++) {
       for (let rot = 0; rot < 4; rot++) {
@@ -784,7 +760,6 @@
           return [rr + 3, cc + 3];
         });
 
-        // Normalizujemy względem minimalnego r i c, aby przesunięcia na planszy były intuicyjne
         const minR = Math.min(...pts.map(p => p[0]));
         const minC = Math.min(...pts.map(p => p[1]));
         const normPts = pts.map(([r, c]) => [r - minR, c - minC]);
@@ -809,279 +784,137 @@
 
   const PIECE_VARIANTS = {};
   PIECES.forEach(p => {
-    PIECE_VARIANTS[p.id] = buildPieceVariants(p);
+    PIECE_VARIANTS[p.id] = buildPieceVariants(p.id);
   });
 
-  // Rysowanie wektorowe (SVG) klocka w zadanej orientacji
   function renderPieceSvgContent(piece, flip, rot, highlight = false) {
-    const cx = (r, c) => GRID_COORDS[c];
-    const cy = (r, c) => GRID_COORDS[r];
-
     const transformStr = `translate(200,200) scale(${flip ? -1 : 1}, 1) rotate(${rot * 90}) translate(-200,-200)`;
-
-    const paths = piece.segments.map(seg => {
-      const r = seg.r, c = seg.c;
-      const x = cx(r, c);
-      const y = cy(r, c);
-      const o = CHANNEL_OFFSET;
-
-      if (seg.type === "arcTop") {
-        // Łuk wokół górnego kanału (y - o) z lewej na prawą nad kółkiem
-        return `<path d="M ${x - o},${y} A ${o},${o} 0 0,1 ${x + o},${y}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "arcBottom") {
-        return `<path d="M ${x + o},${y} A ${o},${o} 0 0,1 ${x - o},${y}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "arcLeft") {
-        return `<path d="M ${x},${y - o} A ${o},${o} 0 0,0 ${x},${y + o}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "arcRight") {
-        return `<path d="M ${x},${y - o} A ${o},${o} 0 0,1 ${x},${y + o}" fill="none" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "lineLeft") {
-        const y2 = cy(r + 1, c);
-        return `<line x1="${x - o}" y1="${y}" x2="${x - o}" y2="${y2}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "lineRight") {
-        const y2 = cy(r + 1, c);
-        return `<line x1="${x + o}" y1="${y}" x2="${x + o}" y2="${y2}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "lineBottom") {
-        const x2 = cx(r, c + 1);
-        return `<line x1="${x}" y1="${y + o}" x2="${x2}" y2="${y + o}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "hMid") {
-        const x1 = cx(r, c) + o;
-        const x2 = cx(r, c + 1) - o;
-        return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      if (seg.type === "vMid") {
-        const y1 = cy(r, c) + o;
-        const y2 = cy(r + 1, c) - o;
-        return `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round"/>`;
-      }
-      return "";
-    }).join("");
+    const rawPaths = buildExactPiecePaths(piece.id)
+      .map(p => p.replace('<path ', `<path stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round" stroke-linejoin="round" `)
+                 .replace('<line ', `<line stroke="${piece.color}" stroke-width="${STROKE_W}" stroke-linecap="round" `))
+      .join("");
 
     return `
       <g transform="${transformStr}">
-        ${highlight ? `<g opacity="0.32" filter="blur(3px)">${paths}</g>` : ""}
-        ${paths}
+        ${highlight ? `<g opacity="0.30" filter="blur(3px)">${rawPaths}</g>` : ""}
+        ${rawPaths}
       </g>
     `;
   }
 
-  // 24 rundy — każda runda definiuje zestaw startowych klocków (z ich pozycją na planszy 7x7 i orientacją)
-  // zgodnie z ilustracjami z instrukcji (rundy 1..24)
   const LEVELS = [
-    {
-      id: 1,
-      title: "Runda 1",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
-        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 2,
-      title: "Runda 2",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
-        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 3,
-      title: "Runda 3",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
-        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 4,
-      title: "Runda 4",
-      preset: [
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
-        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 5,
-      title: "Runda 5",
-      preset: [
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
-        { pieceId: "blue", r: 2, c: 5, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 6,
-      title: "Runda 6",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
-        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 7,
-      title: "Runda 7",
-      preset: [
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
-        { pieceId: "brown", r: 4, c: 0, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 8,
-      title: "Runda 8",
-      preset: [
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
-        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 },
-        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 9,
-      title: "Runda 9",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 10,
-      title: "Runda 10",
-      preset: [
-        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 11,
-      title: "Runda 11",
-      preset: [
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 12,
-      title: "Runda 12",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 13,
-      title: "Runda 13",
-      preset: [
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 14,
-      title: "Runda 14",
-      preset: [
-        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
-        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 15,
-      title: "Runda 15",
-      preset: [
-        { pieceId: "red", r: 0, c: 2, flip: false, rot: 0 },
-        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 16,
-      title: "Runda 16",
-      preset: [
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 },
-        { pieceId: "brown", r: 4, c: 0, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 17,
-      title: "Runda 17",
-      preset: [
-        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 },
-        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 18,
-      title: "Runda 18",
-      preset: [
-        { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
-        { pieceId: "green", r: 5, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 19,
-      title: "Runda 19",
-      preset: [
-        { pieceId: "darkgrey", r: 4, c: 0, flip: false, rot: 0 },
-        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 20,
-      title: "Runda 20",
-      preset: [
-        { pieceId: "yellow", r: 0, c: 4, flip: false, rot: 0 },
-        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 21,
-      title: "Runda 21",
-      preset: [
-        { pieceId: "pink", r: 1, c: 4, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 22,
-      title: "Runda 22",
-      preset: [
-        { pieceId: "lightgrey", r: 4, c: 4, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 23,
-      title: "Runda 23",
-      preset: [
-        { pieceId: "orange", r: 2, c: 2, flip: false, rot: 0 }
-      ]
-    },
-    {
-      id: 24,
-      title: "Runda 24",
-      preset: [
-        { pieceId: "blue", r: 4, c: 5, flip: false, rot: 0 }
-      ]
-    }
+    { id: 1, title: "Runda 1", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 },
+      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 2, title: "Runda 2", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+    ]},
+    { id: 3, title: "Runda 3", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 }
+    ]},
+    { id: 4, title: "Runda 4", preset: [
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 5, title: "Runda 5", preset: [
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+    ]},
+    { id: 6, title: "Runda 6", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 7, title: "Runda 7", preset: [
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "brown", r: 5, c: 0, flip: false, rot: 0 }
+    ]},
+    { id: 8, title: "Runda 8", preset: [
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 },
+      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 9, title: "Runda 9", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 10, title: "Runda 10", preset: [
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 }
+    ]},
+    { id: 11, title: "Runda 11", preset: [
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 12, title: "Runda 12", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 }
+    ]},
+    { id: 13, title: "Runda 13", preset: [
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+    ]},
+    { id: 14, title: "Runda 14", preset: [
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 15, title: "Runda 15", preset: [
+      { pieceId: "red", r: 0, c: 1, flip: false, rot: 0 },
+      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 }
+    ]},
+    { id: 16, title: "Runda 16", preset: [
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "brown", r: 5, c: 0, flip: false, rot: 0 }
+    ]},
+    { id: 17, title: "Runda 17", preset: [
+      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 },
+      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+    ]},
+    { id: 18, title: "Runda 18", preset: [
+      { pieceId: "purple", r: 0, c: 0, flip: false, rot: 0 },
+      { pieceId: "green", r: 5, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 19, title: "Runda 19", preset: [
+      { pieceId: "darkgrey", r: 3, c: 0, flip: false, rot: 0 },
+      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 }
+    ]},
+    { id: 20, title: "Runda 20", preset: [
+      { pieceId: "yellow", r: 0, c: 3, flip: false, rot: 0 },
+      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 21, title: "Runda 21", preset: [
+      { pieceId: "pink", r: 0, c: 3, flip: false, rot: 0 }
+    ]},
+    { id: 22, title: "Runda 22", preset: [
+      { pieceId: "lightgrey", r: 3, c: 3, flip: false, rot: 0 }
+    ]},
+    { id: 23, title: "Runda 23", preset: [
+      { pieceId: "orange", r: 2, c: 1, flip: false, rot: 0 }
+    ]},
+    { id: 24, title: "Runda 24", preset: [
+      { pieceId: "blue", r: 3, c: 5, flip: false, rot: 0 }
+    ]}
   ];
 
-  // Stan aplikacji
   let currentLevelIdx = 0;
-  let placed = {}; // pieceId -> { r, c, flip, rot, locked }
+  let placed = {};
   let selectedPieceId = null;
   let history = [];
   let moves = 0;
   let seconds = 0;
   let timerInterval = null;
   let solvedLevels = new Set(JSON.parse(localStorage.getItem("pokrecona_solved_2026") || "[]"));
+  const trayPreviewOrient = {};
 
   const boardSvg = document.getElementById("boardSvg");
   const boardWrap = document.getElementById("boardWrap");
@@ -1095,17 +928,13 @@
   }
 
   function getOccupiedCells(pieceId, r, c, flip, rot) {
-    const piece = getPiece(pieceId);
     const variants = PIECE_VARIANTS[pieceId];
     const match = variants.find(v => v.flip === flip && v.rot === rot) || variants[0];
     return match.cells.map(([dr, dc]) => [r + dr, c + dc]);
   }
 
   function validateBoard(candidatePlaced = placed) {
-    // Sprawdza:
-    // 1. Czy każdy klocek mieści się w siatce 7x7
-    // 2. Czy żadne dwa klocki nie nachodzą na siebie ani nie stykają się (8-spójnie lub 4-spójnie — w tej grze kolory nie mogą się stykać)
-    const cellOwner = new Map(); // "r,c" -> pieceId
+    const cellOwner = new Map();
     const outOfBounds = [];
 
     for (const [pid, item] of Object.entries(candidatePlaced)) {
@@ -1132,8 +961,7 @@
         if (cellOwner.has(nk)) {
           const other = cellOwner.get(nk);
           if (other !== pid) {
-            const pair = [pid, other].sort().join("+");
-            touchingPairs.add(pair);
+            touchingPairs.add([pid, other].sort().join("+"));
           }
         }
       }
@@ -1146,7 +974,6 @@
     };
   }
 
-  // Solver z nawrotami (backtracking) dla aktualnego stanu — znajduje rozwiązanie lub podpowiedź
   function solveFromState(startPlaced) {
     const remaining = PIECES.map(p => p.id).filter(id => !startPlaced[id]);
     const working = Object.assign({}, startPlaced);
@@ -1174,9 +1001,7 @@
         if (existingCells.has(key)) return false;
         const [cr, cc] = key.split(",").map(Number);
         for (const [dr, dc] of dirs) {
-          if (existingCells.has(`${cr + dr},${cc + dc}`)) {
-            return false;
-          }
+          if (existingCells.has(`${cr + dr},${cc + dc}`)) return false;
         }
       }
       return true;
@@ -1186,7 +1011,6 @@
       if (idx === remaining.length) return true;
       const pid = remaining[idx];
       const variants = PIECE_VARIANTS[pid];
-
       for (const v of variants) {
         for (let r = 0; r <= 7 - v.height; r++) {
           for (let c = 0; c <= 7 - v.width; c++) {
@@ -1201,18 +1025,14 @@
       return false;
     }
 
-    const ok = backtrack(0);
-    return ok ? working : null;
+    return backtrack(0) ? working : null;
   }
 
   function renderBoard() {
     const check = validateBoard();
     const badPieces = new Set([...check.outOfBounds]);
-    check.touchingPairs.forEach(pair => {
-      pair.split("+").forEach(id => badPieces.add(id));
-    });
+    check.touchingPairs.forEach(pair => pair.split("+").forEach(id => badPieces.add(id)));
 
-    // Siatka pomocnicza kanałów (delikatne linie ułatwiające celowanie)
     let gridLines = "";
     for (let i = 0; i < 4; i++) {
       const pos = GRID_COORDS[i];
@@ -1220,7 +1040,6 @@
       gridLines += `<line x1="16" y1="${pos}" x2="384" y2="${pos}" stroke="rgba(0,0,0,0.06)" stroke-width="1" stroke-dasharray="4 4"/>`;
     }
 
-    // 16 stałych kółek na planszy 4x4
     let pegsSvg = "";
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
@@ -1233,7 +1052,6 @@
       }
     }
 
-    // Ułożone klocki
     let piecesSvg = "";
     for (const [pid, item] of Object.entries(placed)) {
       const piece = getPiece(pid);
@@ -1250,7 +1068,6 @@
 
     boardSvg.innerHTML = `${gridLines}${pegsSvg}${piecesSvg}`;
 
-    // Aktualizacja paska statusu
     const count = Object.keys(placed).length;
     document.getElementById("placedCount").textContent = `${count}/10`;
     document.getElementById("movesCount").textContent = String(moves);
@@ -1281,9 +1098,9 @@
       const isPlaced = Boolean(pState);
       const isLocked = isPlaced && pState.locked;
       const isSelected = selectedPieceId === piece.id;
-
-      const flip = isPlaced ? pState.flip : false;
-      const rot = isPlaced ? pState.rot : 0;
+      const prev = trayPreviewOrient[piece.id] || { flip: false, rot: 0 };
+      const flip = isPlaced ? pState.flip : prev.flip;
+      const rot = isPlaced ? pState.rot : prev.rot;
 
       const slot = document.createElement("div");
       slot.className = `piece-slot ${isSelected ? "selected" : ""} ${isLocked ? "locked" : ""} ${isPlaced ? "on-board-hint" : ""}`;
@@ -1296,7 +1113,6 @@
       slot.addEventListener("click", () => {
         if (isLocked) return;
         if (selectedPieceId === piece.id && !isPlaced) {
-          // Ponowne kliknięcie wybranego klocka obraca go o 90°
           rotatePiece(piece.id);
         } else {
           selectedPieceId = piece.id;
@@ -1323,7 +1139,7 @@
       return;
     }
     const piece = getPiece(selectedPieceId);
-    const st = placed[selectedPieceId];
+    const st = placed[selectedPieceId] || trayPreviewOrient[selectedPieceId];
     const orient = st ? ` (obrót ${st.rot * 90}°${st.flip ? ", odbity" : ""})` : "";
     lbl.textContent = `Wybrany: ${piece.name}${orient}`;
   }
@@ -1343,10 +1159,9 @@
       renderBoard();
       renderTray();
     } else {
-      // Obrót klocka w zasobniku zapamiętujemy w tymczasowej mapie przed położeniem
       if (!trayPreviewOrient[pid]) trayPreviewOrient[pid] = { flip: false, rot: 0 };
       trayPreviewOrient[pid].rot = (trayPreviewOrient[pid].rot + 1) % 4;
-      renderTrayPreviewSingle(pid);
+      renderTray();
     }
   }
 
@@ -1362,33 +1177,17 @@
     } else {
       if (!trayPreviewOrient[pid]) trayPreviewOrient[pid] = { flip: false, rot: 0 };
       trayPreviewOrient[pid].flip = !trayPreviewOrient[pid].flip;
-      renderTrayPreviewSingle(pid);
+      renderTray();
     }
   }
 
-  const trayPreviewOrient = {};
-
-  function renderTrayPreviewSingle(pid) {
-    const slot = piecesGrid.querySelector(`[data-piece-id="${pid}"]`);
-    if (!slot || placed[pid]) return;
-    const piece = getPiece(pid);
-    const o = trayPreviewOrient[pid] || { flip: false, rot: 0 };
-    const svg = slot.querySelector("svg");
-    svg.innerHTML = renderPieceSvgContent(piece, o.flip, o.rot, selectedPieceId === pid);
-    updateSelectedBar();
-  }
-
-  // Przeciąganie (Pointer Events — działa na iPhone, Android oraz desktopie)
   let dragState = null;
 
   function clientToGrid7(clientX, clientY, pieceId, flip, rot) {
     const rect = boardWrap.getBoundingClientRect();
-    const xNorm = (clientX - rect.left) / rect.width;
-    const yNorm = (clientY - rect.top) / rect.height;
-    const svgX = xNorm * 400;
-    const svgY = yNorm * 400;
+    const svgX = ((clientX - rect.left) / rect.width) * 400;
+    const svgY = ((clientY - rect.top) / rect.height) * 400;
 
-    // Mapujemy pozycję w SVG (0..400) na siatkę kanałów 7x7 (indeksy 0..6)
     const rawC = Math.round(((svgX - 22) / 356) * 6);
     const rawR = Math.round(((svgY - 22) / 356) * 6);
 
@@ -1398,9 +1197,10 @@
     const centerDr = Math.floor((v.height - 1) / 2);
     const centerDc = Math.floor((v.width - 1) / 2);
 
-    const r = Math.max(0, Math.min(7 - v.height, rawR - centerDr));
-    const c = Math.max(0, Math.min(7 - v.width, rawC - centerDc));
-    return { r, c };
+    return {
+      r: Math.max(0, Math.min(7 - v.height, rawR - centerDr)),
+      c: Math.max(0, Math.min(7 - v.width, rawC - centerDc))
+    };
   }
 
   function startDragFromTray(e, pid) {
@@ -1419,7 +1219,6 @@
     floatingDrag.innerHTML = `<svg viewBox="0 0 400 400">${renderPieceSvgContent(piece, flip, rot, true)}</svg>`;
     floatingDrag.style.display = "block";
 
-    // Lekkie uniesienie w górę na dotyku, żeby palec nie zasłaniał kanałów
     const liftY = e.pointerType === "touch" ? -42 : 0;
     floatingDrag.style.transform = `translate3d(${e.clientX - size / 2}px, ${e.clientY - size / 2 + liftY}px, 0) scale(1.04)`;
 
@@ -1471,7 +1270,6 @@
       targetY <= rect.bottom + 12;
 
     if (!moved && placed[pid] && !placed[pid].locked) {
-      // Stuknięcie klocka już na planszy obraca go o 90°
       rotatePiece(pid);
       return;
     }
@@ -1484,7 +1282,6 @@
       renderBoard();
       renderTray();
     } else if (placed[pid] && !placed[pid].locked) {
-      // Upuszczenie poza planszę zdejmuje klocek z powrotem do zasobnika
       pushHistory();
       delete placed[pid];
       trayPreviewOrient[pid] = { flip, rot };
@@ -1494,7 +1291,6 @@
     }
   });
 
-  // Sterowanie i rundy
   function loadLevel(idx) {
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
@@ -1594,7 +1390,6 @@
   });
 
   document.getElementById("btnHint").addEventListener("click", () => {
-    // Najpierw sprawdzamy rozwiązanie od aktualnego stanu; jeśli obecne klocki kolidują, liczymy od zablokowanego startu rundy
     const check = validateBoard();
     let sol = check.isValid ? solveFromState(placed) : null;
     if (!sol) {
@@ -1629,7 +1424,6 @@
     }
   });
 
-  // Modal instrukcji
   const modalBackdrop = document.getElementById("modalBackdrop");
   document.getElementById("btnInstructions").addEventListener("click", () => {
     modalBackdrop.classList.add("open");
@@ -1641,14 +1435,12 @@
     if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
   });
 
-  // Przełącznik motywu jasny/ciemny
   document.getElementById("btnTheme").addEventListener("click", () => {
     const html = document.documentElement;
     const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
     html.setAttribute("data-theme", next);
   });
 
-  // Start
   loadLevel(0);
 })();
 </script>
